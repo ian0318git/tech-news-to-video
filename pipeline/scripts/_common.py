@@ -24,6 +24,7 @@ from _cli import (
 )
 from _config import (
     CHANNELS_FILE,
+    HASHTAGS_FIELD,
     INPUT_DIR,
     NOTEBOOK_ID_FILE,
     OUTPUT_DIR,
@@ -31,6 +32,7 @@ from _config import (
     SCRIPTS_DIR,
     SHORTS_TITLE_FIELD,
     SIMPLE_EN_STYLE,
+    TAGS_FIELD,
     TITLE_MAX,
     VIDEO_FILE,
     VIDEO_TITLE_FIELD,
@@ -51,6 +53,7 @@ from _orchestrator import run_video_flow
 
 __all__ = [
     "CHANNELS_FILE",
+    "HASHTAGS_FIELD",
     "INPUT_DIR",
     "LOGS_DIR",
     "NOTEBOOK_ID_FILE",
@@ -60,6 +63,7 @@ __all__ = [
     "SCRIPTS_DIR",
     "SHORTS_TITLE_FIELD",
     "SIMPLE_EN_STYLE",
+    "TAGS_FIELD",
     "TITLE_MAX",
     "VIDEO_FILE",
     "VIDEO_TITLE_FIELD",

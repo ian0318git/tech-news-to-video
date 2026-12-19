@@ -7,7 +7,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Status](https://img.shields.io/badge/status-live%20%E2%80%94%203%20videos%2Fday-green)
-![Tests](https://img.shields.io/badge/tests-365%20passing-green)
+![Tests](https://img.shields.io/badge/tests-399%20passing-green)
 ![AI](https://img.shields.io/badge/AI-Gemini%203.5%20Flash-8E75B2)
 
 **[English](#english) | [繁體中文](#zh-tw)**
@@ -20,7 +20,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 Tech News to Video is a production pipeline that runs every morning at **08:00 Australia/Sydney** on a headless Ubuntu VM. It watches a curated set of **13 publisher RSS feeds plus Google News**, organised as two editorial tracks — **Embedded Linux** and **Consumer & AI Tech** — picks the most important story of the day with Gemini, gathers primary sources, generates a NotebookLM video (long-form explainer + a 60-second vertical Short), adds a branded intro/outro, and publishes to YouTube.
 
-As of **November 2026**: **270+ videos published**, **365 automated tests**, **0 manual steps per day** in normal operation.
+As of **November 2026**: **270+ videos published**, **399 automated tests**, **0 manual steps per day** in normal operation.
 
 Live channel: [TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -36,7 +36,7 @@ As an embedded software engineer, I wanted a system that keeps me current with t
 | Published since Aug 2026 | **270+ videos** |
 | News sources | **13 publisher RSS feeds + Google News** |
 | Topic memory | **90 days** of deduplicated stories |
-| Automated tests | **365** (pytest, no network required) |
+| Automated tests | **399** (pytest, no network required) |
 | Manual steps per day | **0** in normal operation |
 
 ### How a run works
@@ -101,11 +101,13 @@ Medical and pure-academic stories are **de-prioritized but never dropped**. Drop
 
 #### 4. A headline engine with measurable constraints
 
-The YouTube title is generated in the **same Gemini call** as the ranking — zero extra quota. For each of the top 3 stories the model writes three variants: long-form title, shorter backup, and Shorts title.
+The YouTube title is generated in the **same Gemini call** as the ranking — zero extra quota. For each of the top 3 stories the model writes three title variants (long-form title, shorter backup, and Shorts title), plus 8–12 English YouTube tags and exactly 3 hashtags.
 
-The prompt encodes eight CTR rules: lead with the result, conflict or number; withhold the reason for the click; declarative sentences only; use contrast; no channel prefix; real numbers only, placed first; no unverifiable hype; no first person.
+The prompt encodes eight CTR rules: lead with the **search keyword** — a product, company or technology name that is central to the story, never one merely mentioned in passing — followed by the result, conflict or number; withhold the reason for the click; declarative sentences only; use contrast; no channel prefix; real numbers only, placed right after the keyword; no unverifiable hype; no first person.
 
-Length limits are explicit: **25 characters** for long-form (with the first 15 carrying the point), **15** for the backup, **15** for Shorts. The prompt makes the model count characters, includes rewrite examples, and ends with a self-check. The examples deliberately teach *what to cut* — verbs, adjectives and backstory — not the company or product name.
+Length limits are explicit: **55 characters** for long-form (with the keyword and number inside the first 40, where phone displays cut off), **35** for the backup, **40** for Shorts. The prompt makes the model count characters, includes rewrite examples, and ends with a self-check. The examples deliberately teach *what to cut* — verbs, adjectives and backstory — not the keyword itself.
+
+Tags and hashtags travel in `top1.json` and are normalized on the upload side: strings only, whitespace collapsed, case-insensitive dedupe, at most 15 tags and 500 characters in total, and at most 3 well-formed single-token hashtags. Missing or invalid values fall back to per-channel `DEFAULT_TAGS`. The description tail carries a subscribe line, the hashtag line, an attribution line, and the `program: <slug>` marker last; truncation only ever cuts the variable head.
 
 In code, a single function (`build_title`) is the only place that handles generated content titles: sanitize, validate, fall back, and truncate. If the primary headline would exceed the platform limit, the shorter variant for the **same story** is used; if no generated headline is usable, the pipeline falls back to the original news title and logs a warning.
 
@@ -170,7 +172,7 @@ The project therefore validates prompt changes with **real candidate data**: mea
 | Upload | YouTube Data API v3 (resumable) |
 | Headless browser | Playwright |
 | Scheduling | cron (`Australia/Sydney`) + 15-minute catch-up |
-| Quality gates | pytest (365 tests) · ruff |
+| Quality gates | pytest (399 tests) · ruff |
 
 **Special thanks to [Teng Lin](https://github.com/teng-lin)** — built on [notebooklm-py](https://github.com/teng-lin/notebooklm-py) (MIT), an unofficial Python client for Google NotebookLM. Note: NotebookLM was rebranded to **Gemini Notebook** in July 2026; the library works unchanged.
 
@@ -191,7 +193,7 @@ Everything above the vendored library is original. The library itself is used as
 | 9 | Quota-aware LLM client — daily-quota detection, retry budget, model fallback | `_gemini.py` |
 | 10 | Idempotent scheduling — catch-up, per-track fail-fast, all-success marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | Analytics & recovery — channel stats, history backfill from YouTube | `channel_stats.py` · `backfill_history.py` |
-| 12 | 365 tests and bilingual documentation | `tests/` · `docs/` |
+| 12 | 399 tests and bilingual documentation | `tests/` · `docs/` |
 
 ### Repository layout
 
@@ -200,7 +202,7 @@ Everything above the vendored library is original. The library itself is used as
 └── pipeline/       # this project's pipeline (self-contained)
     ├── scripts/    # deep modules (_config / _gemini / _cli) + step scripts + cron
     ├── config/     # channels.json (tracks, feeds, visual styles)
-    ├── tests/      # 365 unit tests (pytest, contract-tested)
+    ├── tests/      # 399 unit tests (pytest, contract-tested)
     └── docs/       # auth guide · design decisions
 ```
 
@@ -251,7 +253,7 @@ cp pipeline/.env.example pipeline/.env   # fill in GEMINI_API_KEY (load_env read
 
 Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**的產片流水線，跑在一台只有命令列、沒有桌面也沒有瀏覽器的 Ubuntu VM 上。它監看一組精選的 **13 個 publisher RSS 與 Google News**，分成兩條編輯線——**嵌入式 Linux** 與 **消費科技／AI**——用 Gemini 選出當天最重要的一則新聞，收集主要來源，透過 NotebookLM 生成影片（長片 Explainer + 60 秒直式 Shorts），加上品牌片頭／片尾後自動上傳 YouTube。
 
-截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**365 個自動化測試**、正常運作下每天 **0 個人為步驟**。
+截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**399 個自動化測試**、正常運作下每天 **0 個人為步驟**。
 
 實際頻道：[TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -267,7 +269,7 @@ Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**
 | 2026 年 8 月起累計 | **270+ 支影片** |
 | 新聞來源 | **13 個 publisher RSS + Google News** |
 | 選題記憶 | **90 天**去重窗口 |
-| 自動化測試 | **365 個**（pytest，不需連網） |
+| 自動化測試 | **399 個**（pytest，不需連網） |
 | 每日人為步驟 | **0**（正常運作下） |
 
 ### 一次執行如何運作
@@ -332,11 +334,13 @@ flowchart LR
 
 #### 4. 有可量測約束的標題引擎
 
-YouTube 標題與排名在**同一次 Gemini 呼叫**產生，零額外配額。前三名各寫三條：長片主標題、較短的長片備援、Shorts 標題。
+YouTube 標題與排名在**同一次 Gemini 呼叫**產生，零額外配額。前三名各寫三條標題變體（長片主標題、較短的長片備援、Shorts 標題），以及 8–12 個英文 YouTube tags 與恰好 3 個 hashtags。
 
-Prompt 寫入八條 CTR 規則：先講結果／衝突／數字、把原因留給影片、直述句、反差、不加頻道前綴、數字必須真實且放最前、禁無法查證的誇大、禁第一人稱。
+Prompt 寫入八條 CTR 規則：**搜尋關鍵字先行**——產品／公司／技術名必須是新聞核心主體，不能是順便提到的名字——後面接結果／衝突／數字、把原因留給影片、直述句、反差、不加頻道前綴、數字必須真實且緊接關鍵字、禁無法查證的誇大、禁第一人稱。
 
-長度限制明確：長片 **25 字元**（重點在前 15）、備援 **15 字元**、Shorts **15 字元**。Prompt 要求模型自己數字數、提供改寫範例、結尾再複查。範例刻意教「該砍什麼」——動詞、形容詞、鋪陳——而不是砍掉公司或產品名稱。
+長度限制明確：長片 **55 字元**（關鍵字與數字在前 40 字內，手機顯示的截斷位置）、備援 **35 字元**、Shorts **40 字元**。Prompt 要求模型自己數字數、提供改寫範例、結尾再複查。範例刻意教「該砍什麼」——動詞、形容詞、鋪陳——而不是砍掉搜尋關鍵字本身。
+
+tags 與 hashtags 由 `top1.json` 帶到上傳端清洗：只收字串、收斂空白、不分大小寫去重、tags 最多 15 個且合計 ≤500 字元、hashtags 最多 3 個且必須是單一 `#` token；缺省或無效值退回頻道 `DEFAULT_TAGS`。說明尾段依序帶訂閱引導、hashtag 行、出處與最後一行的 `program: <slug>` 標記；截斷只砍可變前段。
 
 程式端只有一個函式（`build_title`）負責產生內容標題的淨化、驗證、備援與截斷。主標題會超過平台上限時，改用**同一篇故事**的較短版本；沒有可用標題時退回原始新聞標題並留下警告。
 
@@ -401,7 +405,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 上傳 | YouTube Data API v3（resumable） |
 | 無頭瀏覽器 | Playwright |
 | 排程 | cron（`Australia/Sydney`）+ 15 分鐘補跑 |
-| 品質門檻 | pytest（365 tests）· ruff |
+| 品質門檻 | pytest（399 tests）· ruff |
 
 **特別感謝 [Teng Lin](https://github.com/teng-lin)**——本專案建立在 [notebooklm-py](https://github.com/teng-lin/notebooklm-py)（MIT 授權）之上。附註：NotebookLM 已於 2026 年 7 月更名為 **Gemini Notebook**，函式庫照常運作。
 
@@ -422,7 +426,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 9 | 配額感知 LLM client——每日配額判定、重試預算、模型備援 | `_gemini.py` |
 | 10 | 冪等排程——補跑、逐編輯線 fail-fast、全成功 marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | 數據與復原——頻道數據快照、從 YouTube 反推歷史 | `channel_stats.py` · `backfill_history.py` |
-| 12 | 365 個測試與雙語文件 | `tests/` · `docs/` |
+| 12 | 399 個測試與雙語文件 | `tests/` · `docs/` |
 
 ### Repository 佈局
 
@@ -431,7 +435,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 └── pipeline/       # 本專案的 pipeline（自包含）
     ├── scripts/    # deep 模組（_config / _gemini / _cli）+ 步驟腳本 + cron
     ├── config/     # channels.json（編輯線、來源、視覺風格）
-    ├── tests/      # 365 個單元測試（pytest，契約測試）
+    ├── tests/      # 399 個單元測試（pytest，契約測試）
     └── docs/       # 認證指南 · 設計決策
 ```
 

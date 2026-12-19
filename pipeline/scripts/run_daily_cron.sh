@@ -59,7 +59,7 @@ FAILED=0
   if [ "$SHORTS_OK" = "1" ]; then
     "$PY" "$POC/scripts/run_shorts_pipeline.py" --channel "$SHORTS_CH" \
       || { echo "[FAIL] shorts_pipeline"; FAILED=1; }
-    # 注意: pipeline 的「今天」= 雪梨當地日期 — cron 必須用同一時區,否則 06:00(前一日 20:00 UTC)必然對不上
+    # 注意: pipeline 的「今天」= 雪梨當地日期 — cron 必須用同一時區,否則 08:00 Australia/Sydney(前一日 21:00/22:00 UTC)必然對不上
     SHORTS_FILE="$POC/output/$SHORTS_CH/shorts_${TODAY}.mp4"
     "$PY" "$POC/scripts/youtube_upload.py" --channel "$SHORTS_CH" --file "$SHORTS_FILE" \
       || { echo "[FAIL] youtube_upload shorts"; FAILED=1; }

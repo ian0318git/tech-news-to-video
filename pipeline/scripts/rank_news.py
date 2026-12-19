@@ -16,7 +16,9 @@ from datetime import date, timedelta
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from _common import (
+    HASHTAGS_FIELD,
     SHORTS_TITLE_FIELD,
+    TAGS_FIELD,
     VIDEO_TITLE_FIELD,
     VIDEO_TITLE_SHORT_FIELD,
     channel_dir,
@@ -36,6 +38,12 @@ logger = setup_logging("rank_news")
 # 放同一條清單,避免覆寫時漏掉一個欄位而留下前一篇的殘值(那會是最糟的
 # 「A 標題 + B 內容」)。
 VIRAL_TITLE_FIELDS = (VIDEO_TITLE_FIELD, VIDEO_TITLE_SHORT_FIELD, SHORTS_TITLE_FIELD)
+
+# 2026-12-20: 與標題欄位同一次 Gemini 呼叫、掛在前三名 ranking 條目上的
+# tags/hashtags(供 youtube_upload 寫進 YouTube tags 與說明)。與標題同一條
+# 規則:一律取自 chosen_entry,不沿用 top1 的殘值 — 否則去重改選會把 A 的
+# tags/hashtags 掛到 B 的影片上。
+META_FIELDS = (TAGS_FIELD, HASHTAGS_FIELD)
 
 # 2026-10-08: 由 gemini-2.5-flash 換成 3.5-flash。2.5 世代對**新建立的**
 # GCP 專案已下線(回應 404 "no longer available to new users"),舊專案雖仍可
@@ -80,8 +88,12 @@ Finally, for your TOP 3 picks — the first three entries of your ranking — wr
 THREE English headlines each. These headlines ARE the video's YouTube title, so
 every one of them must obey ALL of these rules:
 
-1. Lead with the most interesting thing: the RESULT, the CONFLICT, the number or
-   the surprise. Never lead with the company name, product name or backstory.
+1. Lead with the SEARCH KEYWORD: the product, company or technology name people
+   would type into YouTube search (e.g. "Raspberry Pi 5", "Nvidia", "Linux
+   kernel", "U-Boot"). Follow it with the result, conflict or number. Viewers
+   find these videos by searching the name — a title without it is invisible.
+   The keyword must be central to the story — never a company or product that
+   is only mentioned in passing.
 2. Say what happened and withhold WHY. That gap is what makes people click.
 3. Declarative sentences only. An exclamation mark is fine; a question mark is
    not — a question is the weakest way to open the same gap.
@@ -90,8 +102,8 @@ every one of them must obey ALL of these rules:
 5. No channel name, no series name, no fixed prefix. Never write
    "TechSnack Daily -" or "Embedded Linux Daily -" in front of a headline —
    the very first words must be the story itself.
-6. If you use a number, put it FIRST and use only figures that appear in the
-   story. Never invent one.
+6. If you use a number, place it right after the keyword and use only figures
+   that appear in the story. Never invent one.
 7. No hype that cannot be checked. Banned: "shocking", "insane", "you won't
    believe", "nobody knows", "99% of people" and anything like them.
 8. Never first person. This is news reporting, not personal experience.
@@ -111,28 +123,34 @@ there is genuinely no room for it. A specific name always beats a vague category
 "U-Boot Bug Exposes Gear" (23) says which devices are in danger, while "Bug
 Exposes Linux Gear" (22) could be any Linux story. Keep the product or company
 name even when a category word is shorter — "Linux", "AI", "chip" and "tool" are
-not names. Note where the names sit: a name matters, but it does not have to be
-the first word — the opening slot belongs to the number, the result or the
-conflict (rule 1):
+not names. The name goes in the opening slot, exactly as viewers would type it
+(rule 1):
 
-  "SpaceX Seeks $40 Billion To Buy Nvidia Chips"  (44) → "$40B Nvidia Chip Bid"      (20)
-  "Microsoft Takes On Apple With New AI PCs"      (40) → "AI PCs Challenge Apple"    (22)
-  "EU Fines Chip Giant $5.7 Billion For Monopoly" (45) → "$5.7B Fine For Chip Giant" (25)
-  "Free Linux Tools That Beat Paid Rivals"        (38) → "Free Linux Beats Paid"     (21)
+  "SpaceX Seeks $40 Billion To Buy Nvidia Chips"  → "Nvidia Chips: SpaceX's $40B Bid Explained" (41)
+  "Microsoft Takes On Apple With New AI PCs"      → "AI PCs vs Apple: Microsoft's New Lineup"   (39)
+  "EU Fines Chip Giant $5.7 Billion For Monopoly" → "Intel $5.7B EU Fine: What It Means"        (34)
+  "Raspberry Pi 5 gets deep sleep mode"           → "Raspberry Pi 5 Deep Sleep: 230mW Standby"  (40)
 
 A headline with no actor, no number and no outcome ("A Big Change Is Coming!") is
 short but says nothing — it is NOT what these limits are for.
 
-Put all three title fields on each of those top 3 entries inside "ranking":
-  "video_title"       — long-form video. MAXIMUM 25 characters (about 4 short
-                        words). The most important words must be inside the
-                        FIRST 15 characters — the opening is all that shows on
-                        a phone.
+Put all three title fields, plus the tags and hashtags, on each of those top 3
+entries inside "ranking":
+  "video_title"       — long-form video. MAXIMUM 55 characters. Keyword first,
+                        then the hook. The keyword and number must be inside
+                        the FIRST 40 characters — that is what shows on a phone.
   "video_title_short" — the SAME story, even shorter: the backup used only if
-                        the main one cannot be used. Same angle — never a
-                        different story. MAXIMUM 15 characters (about 3 words).
-  "shorts_title"      — 60-second vertical short. Hit the pain, the contrast or
-                        the result head-on. MAXIMUM 15 characters (about 3 words).
+                        the main one cannot be used. Same angle, keyword kept.
+                        MAXIMUM 35 characters.
+  "shorts_title"      — 60-second vertical short. Keyword plus the pain,
+                        contrast or result. MAXIMUM 40 characters — Shorts
+                        titles are searchable, 3 words is too few to be found.
+  "tags"              — 8-12 English YouTube tags for this story: product and
+                        company names, technology terms, category words.
+                        Embedded stories must include at least one of
+                        "embedded linux", "linux kernel", "firmware".
+  "hashtags"          — exactly 3 hashtags, e.g. ["#EmbeddedLinux", "#Linux",
+                        "#Firmware"], matched to the story.
 
 Final check before you return: is EVERY one of those nine headlines within its
 character limit? If not, shorten it now.
@@ -143,9 +161,9 @@ three title fields. The other entries keep just index / title / score / reason.
 Return JSON only, with this exact shape:
 {{
   "ranking": [
-    {{"index": 0, "title": "...", "score": 8.5, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "..."}},
-    {{"index": 4, "title": "...", "score": 8.1, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "..."}},
-    {{"index": 7, "title": "...", "score": 7.8, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "..."}},
+    {{"index": 0, "title": "...", "score": 8.5, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "...", "tags": ["...", "..."], "hashtags": ["#...", "#...", "#..."]}},
+    {{"index": 4, "title": "...", "score": 8.1, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "...", "tags": ["...", "..."], "hashtags": ["#...", "#...", "#..."]}},
+    {{"index": 7, "title": "...", "score": 7.8, "reason": "one short line", "video_title": "...", "video_title_short": "...", "shorts_title": "...", "tags": ["...", "..."], "hashtags": ["#...", "#...", "#..."]}},
     {{"index": 2, "title": "...", "score": 6.0, "reason": "one short line"}}
   ],
   "top1": {{"index": 0, "title": "...", "url": "...", "headline": "one-sentence summary", "why_top": "2-3 sentence rationale"}}
@@ -450,6 +468,9 @@ def apply_dedup_choice(
     for field in VIRAL_TITLE_FIELDS:
         value = chosen_entry.get(field)
         base[field] = value if isinstance(value, str) else ""
+    for field in META_FIELDS:
+        value = chosen_entry.get(field)
+        base[field] = value if isinstance(value, list) else []
     if not any(base[f] for f in VIRAL_TITLE_FIELDS):
         if matched:
             # 選中的就是 Gemini 自己的 #1,卻一個標題欄位都沒有 → 它沒照 prompt

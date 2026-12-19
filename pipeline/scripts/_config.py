@@ -21,7 +21,7 @@ VIDEO_FILE = OUTPUT_DIR / "video.mp4"
 
 CHANNELS_FILE = ROOT / "config" / "channels.json"
 
-# Pipeline 的「今天」以雪梨當地日期為準(與 cron 06:00 AEST 排程一致)
+# Pipeline 的「今天」以雪梨當地日期為準(與 cron 08:00 Australia/Sydney 排程一致)
 PIPELINE_TZ = ZoneInfo("Australia/Sydney")
 
 # 影片旁白風格: 基礎英文(A2)+ 輕量澳洲口語 — 觀眾以英語學習者為主
@@ -44,17 +44,22 @@ SIMPLE_EN_STYLE = (
 # 不另開 Gemini 呼叫:免費層每日配額僅 20 次,多一次呼叫就是少一天的產能。
 VIDEO_TITLE_FIELD = "video_title"
 SHORTS_TITLE_FIELD = "shorts_title"
-# 備援長片標題:同一個故事的第二個、更短的寫法。prompt 已把長片壓到 25 字元,
+# 備援長片標題:同一個故事的第二個、更短的寫法。prompt 已把長片壓到 55 字元,
 # 但那是**指示**不是保證 —— 模型仍可能寫長。主標題一旦離譜到超過 TITLE_MAX,
 # 有一條短備援就能整條換掉而不是硬切腰斷(硬切會砍掉最有力的字尾)。
-# Shorts 沒有對應欄位:它本來就 ≤15,再截也沒東西。
+# Shorts 沒有對應欄位:它本來就 ≤40,再截也沒東西。
 VIDEO_TITLE_SHORT_FIELD = "video_title_short"
+# YouTube tags / 說明尾段 hashtags(2026-12-20):與標題同一次 Gemini 呼叫
+# 隨前三名 ranking 條目產生,經 top1.json 流向 youtube_upload。欄位名與標題
+# 欄位同樣單一定義 — 產生端(rank_news)與消費端(youtube_upload)共用。
+TAGS_FIELD = "tags"
+HASHTAGS_FIELD = "hashtags"
 
 # YouTube 標題上限(官方硬限 100,留 5 字元餘裕)。
 # 內容標題的截斷統一由 build_title 收斂;沒有內容可放的兩條路徑
 # (filename_title / --title)各自截,因為它們根本不經過 build_title。
-# 注意這是**平台硬限**,不是風格目標:風格目標(長片 25 / Shorts 15)只在
-# prompt 裡,寫在這裡會變成靜默腰斷一條本來鉤人的標題。
+# 注意這是**平台硬限**,不是風格目標:風格目標(長片 55 / 備援 35 /
+# Shorts 40)只在 prompt 裡,寫在這裡會變成靜默腰斷一條本來鉤人的標題。
 TITLE_MAX = 95
 
 
@@ -234,8 +239,9 @@ def flag_value(args: list[str], flag: str, default: str | None = None) -> str | 
 def today_str() -> str:
     """Pipeline 的「今天」= 雪梨當地日期(2026-08-07 格式)。
 
-    06:00 AEST 排程 = 前一日 20:00 UTC;若用 UTC 日期,檔名會落在「昨天」,
-    導致 06:00 產出的影片被命名成前一天、且重跑時誤判已存在而跳過。
+    08:00 Australia/Sydney 排程 = 前一日 21:00/22:00 UTC(夏令時間/冬令時間);
+    若用 UTC 日期,檔名會落在「昨天」,導致當天產出的影片被命名成前一天、
+    且重跑時誤判已存在而跳過。
 
     PIPELINE_DATE 環境變數可覆寫(2026-08-18 停電預製 08-19 影片時使用):
     整個 pipeline(檔名、去重、新鮮度)必須用同一個「今天」才一致。
@@ -243,7 +249,7 @@ def today_str() -> str:
     override = os.environ.get("PIPELINE_DATE")
     if override:
         try:
-            datetime.strptime(override, "%Y-%m-%d")
+            datetime.strptime(override, "%Y-%m-%d").replace(tzinfo=PIPELINE_TZ)
         except ValueError:
             # 壞格式直接報錯 — 不允許靜默失敗(CLAUDE.md)
             raise ValueError(f"PIPELINE_DATE 格式錯誤: {override!r}(需 YYYY-MM-DD)")

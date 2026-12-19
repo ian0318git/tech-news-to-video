@@ -4,7 +4,13 @@ import logging
 from datetime import date, timedelta
 
 import pytest
-from _common import SHORTS_TITLE_FIELD, VIDEO_TITLE_FIELD, VIDEO_TITLE_SHORT_FIELD
+from _common import (
+    HASHTAGS_FIELD,
+    SHORTS_TITLE_FIELD,
+    TAGS_FIELD,
+    VIDEO_TITLE_FIELD,
+    VIDEO_TITLE_SHORT_FIELD,
+)
 from rank_news import (
     HISTORY_DAYS,
     RANK_PROMPT_TEMPLATE,
@@ -470,18 +476,24 @@ def test_rank_prompt_asks_for_viral_titles():
     """
     out = RANK_PROMPT_TEMPLATE.format(topic="t", items_json="[]")
     for rule in (
-        "RESULT, the CONFLICT, the number",  # 1 先講結果/衝突,不鋪陳
+        "Lead with the SEARCH KEYWORD",  # 1 搜尋關鍵字先行(2026-12-20 取代「結果先行」)
         "withhold WHY",  # 2 好奇心缺口
         "a question mark is\n   not",  # 3 直述句優先
         "Contrast is the strongest hook",  # 4 反差
         "series name",  # 5 禁止頻道/系列前綴
-        "put it FIRST",  # 6 數字放最前面
+        "place it right after the keyword",  # 6 數字緊接關鍵字(配合規則 1)
         '"99% of people"',  # 7 禁止無法證實的誇大
         "Never first person",  # 8 不用第一人稱
     ):
         assert rule in out, f"標題規則消失: {rule!r}"
     # 舊公式確實退場(留著會與新規則打架:Gemini 會挑 SUSPENSE 寫問句)
     assert "SUSPENSE" not in out
+    # 舊的「禁止以公司/產品名開頭」已被搜尋關鍵字優先取代
+    assert "Never lead with the company name" not in out
+    # 規則 1 的防呆(2026-12-20 補):關鍵字必須是新聞核心主體,不能抓順便
+    # 提到的公司名 → 否則標題與內容不符,搜尋進來的觀眾馬上跳出。
+    assert "central to the story" in out
+    assert "only mentioned in passing" in out
 
 
 def test_rank_prompt_bans_the_channel_prefix():
@@ -514,10 +526,26 @@ def test_title_field_names_match_prompt_contract():
     titled = [ln for ln in example if f'"{VIDEO_TITLE_FIELD}"' in ln]
     assert len(titled) == 3, f"範例要有三條帶標題的 ranking 條目,實得 {len(titled)}"
     for ln in titled:
-        for field in (VIDEO_TITLE_FIELD, VIDEO_TITLE_SHORT_FIELD, SHORTS_TITLE_FIELD):
+        for field in (
+            VIDEO_TITLE_FIELD,
+            VIDEO_TITLE_SHORT_FIELD,
+            SHORTS_TITLE_FIELD,
+            TAGS_FIELD,
+            HASHTAGS_FIELD,
+        ):
             assert f'"{field}"' in ln, f"範例條目少了欄位: {field!r}"
+    untitled = [ln for ln in example if f'"{VIDEO_TITLE_FIELD}"' not in ln]
+    assert len(untitled) == 1
+    for field in (VIDEO_TITLE_FIELD, TAGS_FIELD, HASHTAGS_FIELD):
+        assert f'"{field}"' not in untitled[0], f"前三名之外的條目不該帶 {field!r}"
     top1_line = next(ln for ln in lines if '"top1": {' in ln)
-    for field in (VIDEO_TITLE_FIELD, VIDEO_TITLE_SHORT_FIELD, SHORTS_TITLE_FIELD):
+    for field in (
+        VIDEO_TITLE_FIELD,
+        VIDEO_TITLE_SHORT_FIELD,
+        SHORTS_TITLE_FIELD,
+        TAGS_FIELD,
+        HASHTAGS_FIELD,
+    ):
         assert f'"{field}"' not in top1_line, f"top1 不該再帶 {field!r}"
 
 
@@ -531,21 +559,36 @@ def test_rank_prompt_asks_titles_for_top_three():
     out = RANK_PROMPT_TEMPLATE.format(topic="t", items_json="[]")
     assert "TOP 3" in out
     assert "THREE English headlines each" in out
-    # 長度上限是契約的一部分。2026-10-08 使用者指示:長片約 25 字內(重點在前
-    # 15 字)、Shorts 約 15 字內;備援再短一級。測試只認 prompt 的**指示**,
-    # 不認模型是否照做 —— 遵從度靠實測(同一輪的 probe 顯示:Gemini 對長度
-    # 幾乎不設防,25 字上限實測回 37–56 字 → 因此 prompt 才要明講「數」、
-    # 給改寫範例、並在結尾再檢查一次)。
+    # 長度上限是契約的一部分。2026-12-20 改為關鍵字優先並放寬:長片 ≤55
+    # (關鍵字與數字在前 40 字內)、備援 ≤35、Shorts ≤40 — 舊的 25/15/15 太短,
+    # 塞不下搜尋關鍵字,近期 25 字標題平均僅 2 次觀看。測試只認 prompt 的
+    # **指示**,不認模型是否照做 —— 遵從度靠實測(契約用測試釘住,品質靠真跑)。
     for limit in (
-        "MAXIMUM 25 characters",
-        "FIRST 15 characters",
-        "MAXIMUM 15 characters",
+        "MAXIMUM 55 characters",
+        "FIRST 40 characters",
+        "MAXIMUM 35 characters",
+        "MAXIMUM 40 characters",
     ):
         assert limit in out, f"標題長度指示消失: {limit!r}"
+    for old_limit in ("MAXIMUM 25 characters", "MAXIMUM 15 characters"):
+        assert old_limit not in out, f"舊長度上限殘留: {old_limit!r}"
     assert "count its characters" in out, "「自己數字數」的指令消失 → 長度會再度失控"
     assert "Final check before you return" in out
     # 只為前三名寫,其餘條目仍要留在 ranking 裡(省略會縮小候選池 → 可能整天 fail)
     assert "Every news item must still appear" in out
+
+
+def test_rank_prompt_contracts_tags_and_hashtags():
+    """tags/hashtags 契約(2026-12-20):同一次 Gemini 呼叫、掛前三名條目。
+
+    tags 固定 ["tech news", "notebooklm"] 是所有影片共用,embedded 掛
+    "tech news" 等於叫演算法推給新聞觀眾;改成依故事產生的 tags/hashtags。
+    """
+    out = RANK_PROMPT_TEMPLATE.format(topic="embedded linux", items_json="[]")
+    assert "8-12 English YouTube tags" in out
+    assert "exactly 3 hashtags" in out
+    for required in ('"embedded linux"', '"linux kernel"', '"firmware"'):
+        assert required in out, f"embedded 必含 tag 消失: {required!r}"
 
 
 # --- apply_dedup_choice:去重改選後的 top1 重寫(2026-10-08 補) ---------------
@@ -605,6 +648,62 @@ def test_apply_dedup_choice_carries_titles_from_the_entry_it_picked():
     assert out[VIDEO_TITLE_SHORT_FIELD] == "Right short!"
     assert out[SHORTS_TITLE_FIELD] == "Right shorts!"
     assert "Describes The Rejected Article!" not in out.values()
+
+
+def test_apply_dedup_choice_carries_tags_and_hashtags_from_chosen_entry():
+    """去重改選到別篇 → tags/hashtags 也必須是**那一篇**的。
+
+    與標題欄位同一條規則:沿用 top1 的殘值會把 A 的 tags/hashtags 掛到 B
+    的影片上(YouTube tags 與說明 hashtag 都會錯)。
+    """
+    top1 = {
+        "index": 0,
+        "title": "Gemini #1",
+        "url": "u0",
+        TAGS_FIELD: ["wrong tag"],
+        HASHTAGS_FIELD: ["#Wrong"],
+    }
+    chosen = {"title": "Chosen", "url": "u7", "summary": "sum"}
+    entry = {
+        "index": 2,
+        "reason": "dedup reason",
+        VIDEO_TITLE_FIELD: "Right title!",
+        TAGS_FIELD: ["embedded linux", "firmware"],
+        HASHTAGS_FIELD: ["#EmbeddedLinux", "#Linux", "#Firmware"],
+    }
+    out = apply_dedup_choice(top1, chosen, entry, 2, logger)
+    assert out[TAGS_FIELD] == ["embedded linux", "firmware"]
+    assert out[HASHTAGS_FIELD] == ["#EmbeddedLinux", "#Linux", "#Firmware"]
+    assert "wrong tag" not in out[TAGS_FIELD]
+
+
+@pytest.mark.parametrize("bad", [None, 123, "tags", {"a": 1}])
+def test_apply_dedup_choice_coerces_non_list_tags_and_hashtags(bad):
+    """非 list(tags 回成字串/物件等)→ 收成空 list,不讓非 list 往下流。"""
+    entry = {VIDEO_TITLE_FIELD: "V", TAGS_FIELD: bad, HASHTAGS_FIELD: bad}
+    out = apply_dedup_choice({"index": 0}, {"title": "T"}, entry, 0, logger)
+    assert out[TAGS_FIELD] == []
+    assert out[HASHTAGS_FIELD] == []
+
+
+def test_apply_dedup_choice_clears_stale_tags_when_picked_outside_top_three():
+    """改選到前三名之外(條目沒有 tags/hashtags)→ 清成空 list,不留殘值。"""
+    top1 = {
+        "index": 0,
+        "title": "Gemini #1",
+        "url": "u0",
+        TAGS_FIELD: ["stale tag"],
+        HASHTAGS_FIELD: ["#Stale"],
+    }
+    out = apply_dedup_choice(
+        top1,
+        {"title": "Chosen", "url": "u9", "summary": "s"},
+        {"reason": "r"},
+        9,
+        logger,
+    )
+    assert out[TAGS_FIELD] == []
+    assert out[HASHTAGS_FIELD] == []
 
 
 @pytest.mark.parametrize("bad", [None, 123, ["a"], {"x": 1}])

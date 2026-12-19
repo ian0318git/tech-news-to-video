@@ -192,10 +192,10 @@ def test_build_title_falls_back_when_sanitized_to_empty(test_logger, caplog, raw
 
 
 # ---- build_title:備援短標題(2026-10-08)-----------------------------------
-# Gemini 為前三名各寫三條:video_title(≤25)/ video_title_short(≤15,同一篇的
-# 較短寫法)/ shorts_title(≤15)。25/15 是 prompt 的**風格目標**,不是程式強制
-# 的 —— 模型仍可能寫長,而硬切砍掉的往往正是最有力的字尾,所以有一條短的備援
-# 就能在超過 TITLE_MAX(平台硬限)時**整條換掉**而不是腰斬。
+# Gemini 為前三名各寫三條:video_title(≤55)/ video_title_short(≤35,同一篇的
+# 較短寫法)/ shorts_title(≤40)。三個數字是 prompt 的**風格目標**(2026-12-20
+# 放寬),不是程式強制的 —— 模型仍可能寫長,而硬切砍掉的往往正是最有力的
+# 字尾,所以有一條短的備援就能在超過 TITLE_MAX(平台硬限)時**整條換掉**而不是腰斬。
 
 
 def test_build_title_uses_short_backup_when_too_long(test_logger, caplog):
@@ -210,7 +210,7 @@ def test_build_title_uses_short_backup_when_too_long(test_logger, caplog):
 
 
 def test_build_title_ignores_short_backup_that_still_overflows(test_logger, caplog):
-    """備援也塞不進上限(Gemini 沒照 ≤15 寫)→ 維持原標題走截斷。
+    """備援也塞不進上限(Gemini 沒照 ≤35 寫)→ 維持原標題走截斷。
 
     不做「退而求其次換一條還是超長」的二次替換:那會產生一條**更長**的標題,
     而使用者從 log 看不出換過。

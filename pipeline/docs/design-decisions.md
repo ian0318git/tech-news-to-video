@@ -7,7 +7,7 @@
 
 POC(notebooklm-py 影片流程)驗證通過後,實作正式系統:
 ① Google News RSS 抓取 → ② Gemini 排名選 TOP 1 → ③ Source Collector 收集官方來源
-→ ④ NotebookLM 生成影片 → ⑤ YouTube 上傳,每日 06:00(AEST) cron 排程。
+→ ④ NotebookLM 生成影片 → ⑤ YouTube 上傳,每日 08:00 Australia/Sydney cron 排程。
 
 ## 設計決策
 
@@ -164,7 +164,7 @@ cron 指向這裡;GitHub repo 的 `pipeline/` 是**作品集快照**。兩者需
 - resumable upload 需 `part=snippet,status` query;streaming 回應需先 `read()` 再 `json()`
 - OAuth client 類型必須是「TVs and Limited Input devices」,桌面應用程式類型被 device flow 拒絕
 - Google News RSS 的 description 第一個 href 也是轉址,真實文章網址需瀏覽器跟隨 JS 重導
-- pipeline 的「今天」以**雪梨當地日期**為準(`today_str()` + cron 用 `TZ=Australia/Sydney date`)— 若用 UTC 日期,06:00 AEST(前一日 20:00 UTC)產出的檔名會落在「昨天」,重跑時誤判已存在而跳過
+- pipeline 的「今天」以**雪梨當地日期**為準(`today_str()` + cron 用 `TZ=Australia/Sydney date`)— 若用 UTC 日期,08:00 Australia/Sydney(前一日 21:00/22:00 UTC)產出的檔名會落在「昨天」,重跑時誤判已存在而跳過
 - 7 天選題去重失效(2026-08-10 重構後 `pick_topic` 未被 `main()` 呼叫、歷史檔無人寫入)→ embedded 連日選中同一篇 FIT 新聞;已接回去重呼叫 + 回寫 `topic_history.json`(同日 catch-up 重跑不封鎖,維持當天主題穩定)
 - 2026-08-13 code-review 批量強化: 零位元影片殘骸不再被當完成品(刪除重跑)、新鮮度閘門移到存在跳過之後、cron 主 run 自行持 flock 與 catch-up 互斥、ffmpeg 加 timeout + temp 檔原子替換、token/secret 權限收緊 0600 + 原子寫入、suggested 非物件元素防呆、全部來源 error 時提早停、run_cli 預設 timeout
 - **2026-08-14 flock 雙鎖教訓(修正 08-13 的「cron 主 run 自行持 flock」)**: code-review #4 是假警報 — reviewer 只看腳本、沒看 crontab;crontab 主 run 本來就用 `flock -n pipeline.lock` 包住 run_daily_cron.sh。08-13 誤加 cron 內層鎖後,crontab 外層持鎖 → 內層 flock 失敗 → 主 run 自己 SKIP 自己(08-14 實測 08:00 連兩次 `[SKIP]`,只能靠 08:15 catch-up 才跑)。已回退 cron 內層鎖與 catchup 的直接呼叫,互斥回到原始設計:單一 `pipeline.lock`,crontab(08:00 主 run)與 catchup 外層各持一把 — 主 run 持鎖時 catchup 預檢查失敗跳出;catchup 持鎖執行時 08:00 主 run 被 crontab 層 flock -n 擋下,永遠不會並發
@@ -201,3 +201,9 @@ cron 指向這裡;GitHub repo 的 `pipeline/` 是**作品集快照**。兩者需
   - **複審**:reviewer 以舊版 `_gemini.py` 實測 **12 failed / 29 passed**(新版測試),證明備援行為測試不是假綠;並實測停用/同主模型/每日 429 的錯誤訊息。6 項 MINOR/NIT 修正後複核 `[REVIEW_PASSED]`。
   - **驗證範圍(誠實說明)**:今晚的手動補跑是**用 `GEMINI_MODEL` 覆寫**證明 lite 在同一個 503 時段可用,不是這支自動切換程式跑出來的;自動切換要等下一個 503 事件才會走到。`deploy.sh -y` 已於 22:09 部署,VPS md5 相符、`compileall` 通過、**365 passed**;自動切換的實際 503 路徑仍待下一次事件驗證。
   - **未解**:每日配額 429 目前仍直接 fail、不切換備援。若日後主模型配額常態性先耗盡,可再考慮「每日 429 也切 lite」;本輪先依使用者要求只處理 503,避免改變既有的配額失敗語意。
+
+- **2026-12-20 標題引擎改為「搜尋關鍵字優先」+ tags/hashtags、說明改版**:頻道數據顯示有搜尋需求的長尾影片表現最好(WinPodX 148、V4L2 123、AMD EDF 104 次觀看),而近期 25 字元標題 20 支平均僅約 2 次觀看 — 舊規則「禁止以產品/公司名開頭」+「長片 ≤25 / 備援 ≤15 / Shorts ≤15」讓標題塞不下觀眾會搜尋的關鍵字。改為**關鍵字優先 + 放寬長度**,並在同一次 Gemini 呼叫一併產生 tags/hashtags(零額外 API 成本)。
+  - **rank_news**:規則 1 改為 `Lead with the SEARCH KEYWORD`(產品/公司/技術名,例:Raspberry Pi 5、Nvidia、Linux kernel、U-Boot),後面接結果/衝突/數字;長片 `video_title` ≤55(關鍵字與數字在前 40)、`video_title_short` ≤35、`shorts_title` ≤40;範例改為 4 組關鍵字開頭的新標題(字數採實際長度 41/39/34/40)。**超出原 diff 的配套修正**:規則 6「數字放最前」改「緊接在關鍵字之後」、說明句「opening slot 屬於數字/結果/衝突」改「名稱依觀眾搜尋寫法放開頭」—— 原稿只改規則 1 會和這兩句直接矛盾。規則 1 另加「關鍵字必須是新聞核心主體,不能是順便提到的公司/產品」防止關鍵字釣魚。前三名 ranking 條目各新增 `tags`(8-12 個,embedded 必含 `embedded linux`/`linux kernel`/`firmware` 之一)與 `hashtags`(恰 3 個);`apply_dedup_choice` 比照標題欄位一律取自 `chosen_entry`(非 list 收成 `[]`),避免去重改選把 A 的 tags 掛到 B 的影片。
+  - **youtube_upload**:`build_metadata` 回傳 `(標題, 說明, tags)`;`init_upload` 改收 `tags`(移除固定 `["tech news", "notebooklm"]`)。tags 經 `normalize_tags()` 清洗(只收字串、收斂空白、去重、≤15 個、合計 ≤500 字元),缺省/空/全無效/非 list 退回 `DEFAULT_TAGS`(embedded / tech / 未知 slug)。`build_description` 尾段新增訂閱引導與 hashtag 行(經 `normalize_hashtags()`:單一 `#` token 不含空白/第二個 #、去重、≤3 個),`program: <slug>` 仍是最後一行,截斷仍只砍可變前段。舊 `top1.json` 無 tags/hashtags 相容。
+  - **_config**:新增 `TAGS_FIELD`/`HASHTAGS_FIELD` 並經 `_common` 匯出;排程註解 06:00 AEST → 08:00 Australia/Sydney(含 `today_str()` docstring 與本文件兩處);DTZ007 lint 修正。
+  - **驗證**:365 → **399 passed**;ruff 修改檔全綠;README/CLAUDE.md/`run_daily_cron.sh` 註解已同步。**未做**:真實 Gemini prompt 實跑、`deploy.sh` 部署(上線後觀察 2 週 Studio 搜尋流量占比)。
