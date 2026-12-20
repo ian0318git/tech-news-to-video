@@ -49,9 +49,7 @@ def main() -> None:
     if MANAGE_TOKEN_PATH.exists():
         token = ensure_manage_token(logger)
     else:
-        logger.info(
-            "[INFO] 沒有管理權杖 — 使用 Desktop app OAuth client 瀏覽器授權"
-        )
+        logger.info("[INFO] 沒有管理權杖 — 使用 Desktop app OAuth client 瀏覽器授權")
         token = authorize_manage_token(logger)
     if not token or not verify_channel(logger, token):
         fail(

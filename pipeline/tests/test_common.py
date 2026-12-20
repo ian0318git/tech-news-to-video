@@ -51,9 +51,7 @@ def test_resolve_channel_by_slug(test_logger):
     ch = resolve_channel("tech", test_logger)
     cfg_path = Path(__file__).parent.parent / "config" / "channels.json"
     config = json.loads(cfg_path.read_text(encoding="utf-8"))
-    expected = next(
-        c["keyword"] for c in config["channels"] if c["slug"] == "tech"
-    )
+    expected = next(c["keyword"] for c in config["channels"] if c["slug"] == "tech")
     assert ch["keyword"] == expected
 
 
@@ -225,9 +223,7 @@ def test_build_title_ignores_short_backup_that_still_overflows(test_logger, capl
     assert "已截斷" in caplog.text
 
 
-def test_build_title_never_uses_short_backup_for_the_fallback_path(
-    test_logger, caplog
-):
+def test_build_title_never_uses_short_backup_for_the_fallback_path(test_logger, caplog):
     """退回原始新聞標題時,備援短標題也不得頂替。
 
     備援是**同一篇**的另一種寫法;fallback 是**別篇**(去重改選到前三名之外、
@@ -267,9 +263,7 @@ def test_program_marker_round_trip():
 
 
 def test_program_marker_survives_a_full_description():
-    desc = "Some headline  Source\n來源: Source  https://example.com\n" + program_marker(
-        "tech"
-    )
+    desc = "Some headline  Source\n來源: Source  https://example.com\n" + program_marker("tech")
     assert parse_program_marker(desc) == "tech"
 
 
@@ -282,8 +276,8 @@ def test_program_marker_empty_for_non_slug(bad):
 @pytest.mark.parametrize(
     "bad",
     [
-        "tech news",       # 空白不在可讀字元集內
-        "a.b",             # 句點同
+        "tech news",  # 空白不在可讀字元集內
+        "a.b",  # 句點同
         "tech\nprogram: embedded",  # 會被注入成第二行標記
         "tech/news",
     ],
@@ -336,11 +330,11 @@ def test_parse_program_marker_takes_the_last_match():
 @pytest.mark.parametrize(
     "desc",
     [
-        "The program: 5 ways to speed up boot",   # 行首不是 "program:"
-        "see program: embedded for details",      # 標記不在行首
-        "program: embedded and more text",        # 標記後面還有字
-        "program:",                               # 沒有值
-        "reprogram: embedded",                    # 近似但不是標記
+        "The program: 5 ways to speed up boot",  # 行首不是 "program:"
+        "see program: embedded for details",  # 標記不在行首
+        "program: embedded and more text",  # 標記後面還有字
+        "program:",  # 沒有值
+        "reprogram: embedded",  # 近似但不是標記
     ],
 )
 def test_parse_program_marker_requires_whole_line(desc):

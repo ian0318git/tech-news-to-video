@@ -143,9 +143,7 @@ def test_source_list_contract(mock_run_cli):
 def test_source_add_contract(mock_run_cli):
     fake, calls = mock_run_cli
     fake.out = __import__("json").dumps(SOURCE_ADD)
-    src = _cli.source_add(
-        "https://www.kernel.org/", __import__("logging").getLogger("t")
-    )
+    src = _cli.source_add("https://www.kernel.org/", __import__("logging").getLogger("t"))
     assert calls[0][:3] == ["source", "add", "https://www.kernel.org/"]
     assert src["id"] == "2e99e814-2dde-4cea-be38-4ffd3ede454c"
 
@@ -222,8 +220,6 @@ def test_generate_video_short_rejects_style(monkeypatch):
 
     monkeypatch.setattr(_cli, "run_live", fake_run_live)
     # short 格式不支援 style — 呼叫端不該傳,這裡驗證預設行為不帶 style 旗標
-    _cli.generate_video(
-        "d", "short", __import__("logging").getLogger("t"), timeout=3600
-    )
+    _cli.generate_video("d", "short", __import__("logging").getLogger("t"), timeout=3600)
     flat = list(calls[0])
     assert "--style" not in flat

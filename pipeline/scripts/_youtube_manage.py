@@ -109,8 +109,7 @@ def _api(logger, method: str, path: str, token: str, **kwargs) -> dict | None:
         return None
     if resp.status_code not in (200, 201, 204):
         logger.warning(
-            f"[WARN] YouTube API {path} 失敗 (HTTP {resp.status_code}): "
-            f"{resp.text[:300]}"
+            f"[WARN] YouTube API {path} 失敗 (HTTP {resp.status_code}): {resp.text[:300]}"
         )
         return None
     if resp.status_code == 204:
@@ -134,14 +133,20 @@ def _resolve_target(logger, token: str) -> dict | None:
     查不到回 None。
     """
     data = _api(
-        logger, "GET", "channels", token,
+        logger,
+        "GET",
+        "channels",
+        token,
         params={"part": "snippet", "mine": "true"},
     )
     items = (data or {}).get("items") or []
     owned = bool(items)
     if not items:
         data = _api(
-            logger, "GET", "channels", token,
+            logger,
+            "GET",
+            "channels",
+            token,
             params={"part": "snippet", "forHandle": _expected_handle()},
         )
         items = (data or {}).get("items") or []
@@ -173,8 +178,7 @@ def verify_channel(logger, token: str) -> bool:
     handle = info["handle"]
     if handle.lower() != expected.lower():
         logger.warning(
-            f"[WARN] 管理權杖的頻道是 {handle!r},不是 {expected!r}"
-            " — 拒絕寫入,避免清單建到錯的頻道"
+            f"[WARN] 管理權杖的頻道是 {handle!r},不是 {expected!r} — 拒絕寫入,避免清單建到錯的頻道"
         )
         return False
     if not info["owned"]:
@@ -207,8 +211,7 @@ def ensure_playlists(logger, token: str) -> dict[str, str]:
         return {}
     if not info["owned"] and not _brand_fallback_allowed():
         logger.warning(
-            f"[WARN] 品牌帳號 fallback 未啟用({BRAND_FALLBACK_ENV}!=1)"
-            " — 不列舉/建立播放清單"
+            f"[WARN] 品牌帳號 fallback 未啟用({BRAND_FALLBACK_ENV}!=1) — 不列舉/建立播放清單"
         )
         return {}
 
@@ -237,7 +240,10 @@ def ensure_playlists(logger, token: str) -> dict[str, str]:
             result[key] = existing[title]
             continue
         created = _api(
-            logger, "POST", "playlists", token,
+            logger,
+            "POST",
+            "playlists",
+            token,
             params={"part": "snippet,status"},
             json={
                 "snippet": {"title": title, "description": description},
@@ -265,7 +271,10 @@ def ensure_playlists(logger, token: str) -> dict[str, str]:
 def delete_playlist(logger, token: str, playlist_id: str) -> bool:
     """刪除播放清單(僅用於清掉剛建到錯誤頻道的清單)。"""
     data = _api(
-        logger, "DELETE", "playlists", token,
+        logger,
+        "DELETE",
+        "playlists",
+        token,
         params={"id": playlist_id},
     )
     return data is not None
@@ -295,12 +304,13 @@ def playlist_video_ids(logger, token: str, playlist_id: str) -> set[str] | None:
             return ids
 
 
-def add_to_playlist(
-    logger, token: str, playlist_id: str, video_id: str, position: int = 0
-) -> bool:
+def add_to_playlist(logger, token: str, playlist_id: str, video_id: str, position: int = 0) -> bool:
     """把影片加進清單(預設放最前面,新片在上)。50 units。"""
     data = _api(
-        logger, "POST", "playlistItems", token,
+        logger,
+        "POST",
+        "playlistItems",
+        token,
         params={"part": "snippet"},
         json={
             "snippet": {
@@ -319,7 +329,10 @@ def post_comment(logger, token: str, video_id: str, text: str) -> str | None:
     置頂沒有 API,只能 Studio 手動 — 這裡只負責把留言發出去。
     """
     data = _api(
-        logger, "POST", "commentThreads", token,
+        logger,
+        "POST",
+        "commentThreads",
+        token,
         params={"part": "snippet"},
         json={
             "snippet": {

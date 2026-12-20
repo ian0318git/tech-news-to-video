@@ -189,11 +189,7 @@ def ok_json(payload=None) -> httpx.Response:
             {
                 "content": {
                     "parts": [
-                        {
-                            "text": json.dumps(
-                                payload if payload is not None else {"ok": True}
-                            )
-                        }
+                        {"text": json.dumps(payload if payload is not None else {"ok": True})}
                     ]
                 }
             }
@@ -335,9 +331,7 @@ def test_gemini_json_explicit_fallback_model_overrides_env(monkeypatch):
         },
         fallback_env="env-lite",
     )
-    result = gemini_json(
-        "hi", logging.getLogger("t"), fallback_model="explicit-lite"
-    )
+    result = gemini_json("hi", logging.getLogger("t"), fallback_model="explicit-lite")
     assert result == {"ok": True}
     assert calls == [
         "gemini-3.5-flash",
@@ -435,9 +429,7 @@ def test_gemini_json_mixed_5xx_and_rate_limit_sequence(monkeypatch):
 
 
 @pytest.mark.parametrize("body_kind", ["not-json", "missing-candidates"])
-def test_gemini_json_fallback_response_still_validates_contract(
-    monkeypatch, body_kind
-):
+def test_gemini_json_fallback_response_still_validates_contract(monkeypatch, body_kind):
     """備援回 200 也要走完整 JSON 契約;壞格式必須 fail,不能回半成品。"""
     if body_kind == "not-json":
         bad = httpx.Response(

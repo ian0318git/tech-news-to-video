@@ -149,18 +149,13 @@ def test_refresh_server_error_keeps_token(tmp_path, monkeypatch):
 # --- fatal=False:上傳後 best-effort hooks 不得因權杖問題讓上傳失敗 ----------
 
 
-def test_nonfatal_missing_token_returns_none_without_device_flow(
-    tmp_path, monkeypatch
-):
+def test_nonfatal_missing_token_returns_none_without_device_flow(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO())  # isatty() -> False
     started = []
     monkeypatch.setattr("_youtube.device_auth", lambda *a, **k: started.append(1))
 
     assert (
-        ensure_token(
-            _logger(), tmp_path / "absent.json", SCOPE, AUTH_SCRIPT, fatal=False
-        )
-        is None
+        ensure_token(_logger(), tmp_path / "absent.json", SCOPE, AUTH_SCRIPT, fatal=False) is None
     )
     assert not started, "非互動環境不應啟動 device flow"
 
@@ -175,14 +170,10 @@ def test_nonfatal_corrupt_and_missing_refresh_return_none(tmp_path):
         json.dumps({"access_token": "AT", "expires_at": time.time() - 10}),
         encoding="utf-8",
     )
-    assert (
-        ensure_token(_logger(), no_refresh, SCOPE, AUTH_SCRIPT, fatal=False) is None
-    )
+    assert ensure_token(_logger(), no_refresh, SCOPE, AUTH_SCRIPT, fatal=False) is None
 
 
-def test_nonfatal_refresh_auth_error_clears_token_returns_none(
-    tmp_path, monkeypatch
-):
+def test_nonfatal_refresh_auth_error_clears_token_returns_none(tmp_path, monkeypatch):
     path = _expired_token_file(tmp_path / "t.json")
 
     class _Resp:
@@ -194,9 +185,7 @@ def test_nonfatal_refresh_auth_error_clears_token_returns_none(
     assert not path.exists(), "400 級錯誤應清除死權杖"
 
 
-def test_nonfatal_refresh_server_error_keeps_token_returns_none(
-    tmp_path, monkeypatch
-):
+def test_nonfatal_refresh_server_error_keeps_token_returns_none(tmp_path, monkeypatch):
     path = _expired_token_file(tmp_path / "t.json")
 
     class _Resp:
@@ -248,8 +237,7 @@ def test_parse_loopback_code_rejects_bad_inputs():
         parse_loopback_code("", "st")
     with pytest.raises(ValueError, match="授權被拒"):
         parse_loopback_code(
-            f"{LOOPBACK_REDIRECT_URI}/?error=access_denied"
-            "&error_description=nope&state=st",
+            f"{LOOPBACK_REDIRECT_URI}/?error=access_denied&error_description=nope&state=st",
             "st",
         )
     with pytest.raises(ValueError, match="state"):
@@ -264,9 +252,7 @@ def test_parse_loopback_code_rejects_bad_inputs():
 
 def _patch_pkce(monkeypatch):
     values = iter(["verifier-abc", "state-xyz"])
-    monkeypatch.setattr(
-        "_youtube.secrets.token_urlsafe", lambda _n: next(values)
-    )
+    monkeypatch.setattr("_youtube.secrets.token_urlsafe", lambda _n: next(values))
 
 
 def test_loopback_auth_exchanges_code_and_returns_token(monkeypatch):
@@ -294,9 +280,7 @@ def test_loopback_auth_exchanges_code_and_returns_token(monkeypatch):
         return _Resp()
 
     monkeypatch.setattr(httpx, "post", fake_post)
-    token = loopback_auth(
-        _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
-    )
+    token = loopback_auth(_logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x")
     assert token["access_token"] == "AT"
     assert token["refresh_token"] == "RT"
     assert token["client_id"] == "ci"
@@ -325,9 +309,7 @@ def test_loopback_auth_missing_refresh_token_fails(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
     with pytest.raises(SystemExit):
-        loopback_auth(
-            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
-        )
+        loopback_auth(_logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x")
 
 
 def test_loopback_auth_http_error_fails(monkeypatch):
@@ -340,18 +322,14 @@ def test_loopback_auth_http_error_fails(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
     with pytest.raises(SystemExit):
-        loopback_auth(
-            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
-        )
+        loopback_auth(_logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x")
 
 
 def test_loopback_auth_empty_stdin_fails(monkeypatch):
     _patch_pkce(monkeypatch)
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     with pytest.raises(SystemExit):
-        loopback_auth(
-            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
-        )
+        loopback_auth(_logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x")
 
 
 def test_load_client_secret_custom_path_and_chmod(tmp_path):

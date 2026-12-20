@@ -185,16 +185,16 @@ Everything above the vendored library is original. The library itself is used as
 |---|---|---|
 | 1 | Multi-source news ingestion — publisher RSS + Google News, fault-isolated, round-robin sampling | `fetch_news.py` |
 | 2 | AI editorial ranking — 90-day dedup, editorial priorities, structured JSON | `rank_news.py` |
-| 3 | CTR headline engine — 9 candidates per run, strict length rules, tested fallbacks | `rank_news.py` · `_config.py` |
+| 3 | CTR headline engine — 9 candidates per run, strict length rules, tested fallbacks | `pipeline/scripts/rank_news.py` · `pipeline/scripts/_config.py` |
 | 4 | Source collector — primary sources, reachability checks, redirect resolution | `collect_sources.py` |
 | 5 | End-to-end video — notebook → sources → Video Overview → MP4 | `run_video_pipeline.py` |
 | 6 | Daily Shorts — 60-second vertical video | `run_shorts_pipeline.py` |
 | 7 | Post-production — end-card trim, branded intro/outro, audio preserved | `brand_video.py` |
 | 8 | YouTube upload — device-flow auth, resumable upload, dedup, date gate, program marker | `youtube_upload.py` |
-| 9 | Quota-aware LLM client — daily-quota detection, retry budget, model fallback | `_gemini.py` |
+| 9 | Quota-aware LLM client — daily-quota detection, retry budget, model fallback | `pipeline/scripts/_gemini.py` |
 | 10 | Idempotent scheduling — catch-up, per-track fail-fast, all-success marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | Analytics & recovery — channel stats, history backfill from YouTube | `channel_stats.py` · `backfill_history.py` |
-| 12 | Playlists & Shorts funnel — auto-classify uploads into 6 topic playlists, cross-link Shorts to the full briefing | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
+| 12 | Playlists & Shorts funnel — auto-classify uploads into 6 topic playlists, cross-link Shorts to the full briefing | `pipeline/scripts/_playlists.py` · `pipeline/scripts/_youtube_manage.py` · `pipeline/scripts/youtube_upload.py` |
 | 13 | 447 tests and bilingual documentation | `tests/` · `docs/` |
 
 ### Repository layout
@@ -420,16 +420,16 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 |---|---|---|
 | 1 | 多來源新聞取材——publisher RSS + Google News、故障隔離、輪流取樣 | `fetch_news.py` |
 | 2 | AI 編輯排名——90 天去重、編輯優先序、結構化 JSON | `rank_news.py` |
-| 3 | CTR 標題引擎——每次 9 條候選、嚴格長度規則、可測試的備援 | `rank_news.py` · `_config.py` |
+| 3 | CTR 標題引擎——每次 9 條候選、嚴格長度規則、可測試的備援 | `pipeline/scripts/rank_news.py` · `pipeline/scripts/_config.py` |
 | 4 | 來源收集——主要來源、可達性驗證、轉址解析 | `collect_sources.py` |
 | 5 | 端到端影片——notebook → 來源 → Video Overview → MP4 | `run_video_pipeline.py` |
 | 6 | 每日 Shorts——60 秒直式影片 | `run_shorts_pipeline.py` |
 | 7 | 後製——結束卡裁切、品牌片頭／片尾、保留音訊 | `brand_video.py` |
 | 8 | YouTube 上傳——device flow、resumable、防重複、日期閘門、節目標記 | `youtube_upload.py` |
-| 9 | 配額感知 LLM client——每日配額判定、重試預算、模型備援 | `_gemini.py` |
+| 9 | 配額感知 LLM client——每日配額判定、重試預算、模型備援 | `pipeline/scripts/_gemini.py` |
 | 10 | 冪等排程——補跑、逐編輯線 fail-fast、全成功 marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | 數據與復原——頻道數據快照、從 YouTube 反推歷史 | `channel_stats.py` · `backfill_history.py` |
-| 12 | 播放清單與 Shorts 導流——自動把上傳影片分類到 6 個主題清單、Shorts 交叉連結到完整影片 | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
+| 12 | 播放清單與 Shorts 導流——自動把上傳影片分類到 6 個主題清單、Shorts 交叉連結到完整影片 | `pipeline/scripts/_playlists.py` · `pipeline/scripts/_youtube_manage.py` · `pipeline/scripts/youtube_upload.py` |
 | 13 | 447 個測試與雙語文件 | `tests/` · `docs/` |
 
 ### Repository 佈局

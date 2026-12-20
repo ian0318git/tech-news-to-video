@@ -29,7 +29,5 @@ def resolve_article_url(url: str, logger=None) -> str | None:
             return final
     except Exception as exc:  # noqa: BLE001 — 解析失敗不阻斷 pipeline
         if logger:
-            logger.warning(
-                f"[WARN] 轉址解析例外: {type(exc).__name__}: {str(exc)[:200]}"
-            )
+            logger.warning(f"[WARN] 轉址解析例外: {type(exc).__name__}: {str(exc)[:200]}")
     return None

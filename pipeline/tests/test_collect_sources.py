@@ -4,8 +4,6 @@ import logging
 import time
 
 import httpx
-import pytest
-
 from collect_sources import check_url, filter_suggested
 
 pytest_logger = logging.getLogger("test")  # 簡潔起見用模組層 logger
@@ -50,16 +48,12 @@ def test_google_redirect_suggestions_removed():
 
 
 def test_check_url_reachable(monkeypatch):
-    monkeypatch.setattr(
-        httpx, "get", lambda url, **kw: httpx.Response(200, text="ok")
-    )
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(200, text="ok"))
     assert check_url("https://good.example/doc") == (True, 200)
 
 
 def test_check_url_http_status_is_failure(monkeypatch):
-    monkeypatch.setattr(
-        httpx, "get", lambda url, **kw: httpx.Response(503, text="down")
-    )
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(503, text="down"))
     assert check_url("https://down.example/") == (False, 503)
 
 

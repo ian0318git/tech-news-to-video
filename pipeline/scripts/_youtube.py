@@ -189,9 +189,7 @@ def loopback_auth(logger, client: dict, scope: str) -> dict:
     logger.info("=" * 60)
     logger.info(f"  1. 在瀏覽器打開: {url}")
     logger.info("  2. 登入並在帳號／頻道選擇畫面選 TechSnack Daily,同意授權")
-    logger.info(
-        f"  3. 瀏覽器會跳到 {LOOPBACK_REDIRECT_URI}/?code=...(無法載入是正常的)"
-    )
+    logger.info(f"  3. 瀏覽器會跳到 {LOOPBACK_REDIRECT_URI}/?code=...(無法載入是正常的)")
     logger.info("  4. 把網址列上的完整網址貼回這裡(或只貼 code 值)")
     logger.info("=" * 60)
     raw = sys.stdin.readline()
@@ -311,9 +309,7 @@ def ensure_token(
         if resp.status_code == 200:
             break
         if resp.status_code in (429,) or resp.status_code >= 500:
-            logger.warning(
-                f"[WARN] refresh 暫時失敗 (HTTP {resp.status_code}),5s 後重試 ..."
-            )
+            logger.warning(f"[WARN] refresh 暫時失敗 (HTTP {resp.status_code}),5s 後重試 ...")
             time.sleep(5)
             continue
         token_path.unlink(missing_ok=True)

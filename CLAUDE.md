@@ -24,6 +24,7 @@
 
 ## 測試
 
+- 開發環境安裝(上游 canonical,詳見 [docs/installation.md](docs/installation.md)):`uv sync --frozen --extra browser --extra dev --extra markdown`
 - `pytest`(447 tests:facade / CLI contract / orchestrator / rank_news 去重 / 標題規則與組合(含備援短標題、去前綴)/ tags/hashtags 清洗 / 上傳 metadata 與說明的節目標記 / backfill_history 的影片歸屬 / Gemini 配額判準與 180s timeout / 播放清單分類與 hooks 冪等/重試/安全閘 / 非致命權杖 / 補跑冪等)
 - `ruff check .`
 

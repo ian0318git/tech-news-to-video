@@ -75,13 +75,8 @@ def test_title_key_multi_word_source_name():
     一次寫「embeddedcomputing.com」,兩者 key 不同 → 去重靜默失效,
     topic_history.json 裡相隔 6 天並存兩筆。
     """
-    a = title_key(
-        "How to Enable Secure Boot on Linux-Based Platforms"
-        " - Embedded Computing Design"
-    )
-    b = title_key(
-        "How to Enable Secure Boot on Linux-Based Platforms - embeddedcomputing.com"
-    )
+    a = title_key("How to Enable Secure Boot on Linux-Based Platforms - Embedded Computing Design")
+    b = title_key("How to Enable Secure Boot on Linux-Based Platforms - embeddedcomputing.com")
     assert a == b == "howtoenablesecurebootonlinuxbasedplatforms"
 
 
@@ -122,17 +117,13 @@ def test_url_key_stable_across_tracking_and_scheme():
     base = url_key(FIT_URL)
     assert base == url_key(FIT_URL.replace("?oc=5", ""))
     assert base == url_key(FIT_URL.replace("?oc=5", "?oc=5&hl=en-AU"))
-    assert url_key("https://www.example.com/a?utm_source=x") == url_key(
-        "http://example.com/a"
-    )
+    assert url_key("https://www.example.com/a?utm_source=x") == url_key("http://example.com/a")
     assert url_key("https://example.com/a#section") == url_key("https://example.com/a")
 
 
 def test_url_key_keeps_meaningful_query():
     """query 可能承載文章身分 — 不可整段丟棄。"""
-    assert url_key("https://example.com/post?id=1") != url_key(
-        "https://example.com/post?id=2"
-    )
+    assert url_key("https://example.com/post?id=1") != url_key("https://example.com/post?id=2")
 
 
 def test_url_key_empty():
@@ -141,9 +132,7 @@ def test_url_key_empty():
 
 
 def test_url_key_different_articles_differ():
-    assert url_key("https://example.com/news/foo") != url_key(
-        "https://example.com/news/bar"
-    )
+    assert url_key("https://example.com/news/foo") != url_key("https://example.com/news/bar")
 
 
 def test_topic_keys_unions_url_and_title():
@@ -208,10 +197,7 @@ def test_pick_skips_multi_word_source_variant():
     items = [
         {
             "index": 0,
-            "title": (
-                "How to Enable Secure Boot on Linux-Based Platforms"
-                " - embeddedcomputing.com"
-            ),
+            "title": ("How to Enable Secure Boot on Linux-Based Platforms - embeddedcomputing.com"),
             "url": "https://x",
         },
         *ITEMS[1:],
@@ -223,9 +209,7 @@ def test_pick_skips_multi_word_source_variant():
 
 def test_pick_skips_source_suffix_variant():
     """history 用「- Phoronix」封鎖,候選「- phoronix.com」變體也要被封鎖。"""
-    history = [
-        {"date": "2026-08-08", "title": "Flattened Image Tree 1.0 Specification - Phoronix"}
-    ]
+    history = [{"date": "2026-08-08", "title": "Flattened Image Tree 1.0 Specification - Phoronix"}]
     items = [
         {
             "index": 0,
@@ -244,9 +228,7 @@ def test_pick_skips_source_suffix_variant():
 
 def test_warns_when_pool_nearly_exhausted(caplog):
     """可用候選過少 → 先發警告(不失敗),讓使用者在硬失敗前看到徵兆。"""
-    history = [
-        {"date": "2026-08-09", "title": ITEMS[i]["title"]} for i in (0, 1, 2)
-    ]
+    history = [{"date": "2026-08-09", "title": ITEMS[i]["title"]} for i in (0, 1, 2)]
     with caplog.at_level(logging.WARNING):
         item, _ = pick_topic(ITEMS, RANKING, history, TODAY)
     assert item["index"] == 3  # 只剩一個可用,仍要正常選出
@@ -375,6 +357,7 @@ def test_malformed_history_entry_ignored():
 # 舊版把全部候選送給 Gemini、排名後才丟重複項。新聞池過期時(20 則全在
 # 90 天窗口內)每次 catch-up 仍白燒一次請求,免費層 20 次/天在上午耗盡。
 
+
 def test_recent_topic_keys_excludes_today_and_bad_dates():
     """窗口規則只有一份:當天不封鎖、壞日期忽略。"""
     history = [
@@ -414,9 +397,7 @@ def test_fresh_item_indices_same_day_not_blocked():
 
 def test_fresh_item_indices_all_blocked_returns_empty():
     """全部封鎖 → 空清單;呼叫端據此在打 Gemini 前就 fail(省配額)。"""
-    history = [
-        {"date": "2026-08-09", "title": it["title"]} for it in ITEMS
-    ]
+    history = [{"date": "2026-08-09", "title": it["title"]} for it in ITEMS]
     assert fresh_item_indices(ITEMS, history, TODAY) == []
 
 

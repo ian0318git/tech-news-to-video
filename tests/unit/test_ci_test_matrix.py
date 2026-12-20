@@ -25,6 +25,8 @@ def test_test_matrix_is_independent_and_preserves_ci_contract():
 
     matrix = jobs["test"]["strategy"]["matrix"]
     assert matrix == {
-        "os": ["ubuntu-latest", "macos-latest", "windows-latest"],
+        # Linux is pinned to 24.04 because Playwright 1.57 lacks chromium on
+        # ubuntu-26.04-x64 (what ubuntu-latest now resolves to).
+        "os": ["ubuntu-24.04", "macos-latest", "windows-latest"],
         "python-version": ["3.10", "3.11", "3.12", "3.13", "3.14"],
     }

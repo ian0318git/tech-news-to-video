@@ -51,9 +51,7 @@ def run(module_name: str, args: list[str], logger) -> None:
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else 1
         if code != 0:
-            logger.error(
-                f"[FAIL] {module_name} 失敗 (exit {code}) — 請查 logs/{module_name}.log"
-            )
+            logger.error(f"[FAIL] {module_name} 失敗 (exit {code}) — 請查 logs/{module_name}.log")
             sys.exit(code)
     finally:
         sys.argv = old_argv
@@ -146,10 +144,7 @@ def main() -> None:
         # 否則 re-rank 會覆寫 top1.json(08-14 實測: 下午重選 ELBE 蓋掉早上
         # 的 OpenSTLinux),上傳時標題/描述與影片內容不符。
         if (cdir / f"video_{today}.mp4").exists():
-            logger.info(
-                f"[SKIP] 當天影片已存在 (video_{today}.mp4) — "
-                "鎖定早上選題,不重跑新聞流程"
-            )
+            logger.info(f"[SKIP] 當天影片已存在 (video_{today}.mp4) — 鎖定早上選題,不重跑新聞流程")
             continue
         # 影片還沒好,但新聞流程可能已經跑完(補跑)→ 逐步用產物判斷,不重複燒配額
         top1 = load_top1(cdir)

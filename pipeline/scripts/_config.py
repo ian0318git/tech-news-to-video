@@ -193,15 +193,11 @@ def build_title(
             # 此刻必然 > TITLE_MAX。塞不進去就維持原標題走截斷,不做二次替換。
             if len(candidate) <= TITLE_MAX:
                 logger.warning(
-                    f"[WARN] 標題 {len(title)} 字元超過上限 {TITLE_MAX},"
-                    "已改用較短的備援標題"
+                    f"[WARN] 標題 {len(title)} 字元超過上限 {TITLE_MAX},已改用較短的備援標題"
                 )
                 return candidate
     if len(title) > TITLE_MAX:
-        logger.warning(
-            f"[WARN] 標題 {len(title)} 字元超過上限 {TITLE_MAX},已截斷:"
-            f" {title[:70]}…"
-        )
+        logger.warning(f"[WARN] 標題 {len(title)} 字元超過上限 {TITLE_MAX},已截斷: {title[:70]}…")
         title = title[:TITLE_MAX]
     return title
 
@@ -250,9 +246,9 @@ def today_str() -> str:
     if override:
         try:
             datetime.strptime(override, "%Y-%m-%d").replace(tzinfo=PIPELINE_TZ)
-        except ValueError:
+        except ValueError as exc:
             # 壞格式直接報錯 — 不允許靜默失敗(CLAUDE.md)
-            raise ValueError(f"PIPELINE_DATE 格式錯誤: {override!r}(需 YYYY-MM-DD)")
+            raise ValueError(f"PIPELINE_DATE 格式錯誤: {override!r}(需 YYYY-MM-DD)") from exc
         return override
     return datetime.now(PIPELINE_TZ).strftime("%Y-%m-%d")
 

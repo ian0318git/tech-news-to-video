@@ -236,9 +236,7 @@ def test_post_upload_hooks_persists_playlists_and_comment(tmp_path, monkeypatch)
         "Anthropic Restricts AI Research Access",
     )
 
-    saved = json.loads(
-        (tmp_path / "youtube_uploads.json").read_text(encoding="utf-8")
-    )
+    saved = json.loads((tmp_path / "youtube_uploads.json").read_text(encoding="utf-8"))
     rec = saved["shorts_2026-12-20.mp4"]
     assert rec["playlists"] == ["shorts"]
     assert rec["comment_id"] == "CMT1"
@@ -254,9 +252,7 @@ def test_post_upload_hooks_second_run_makes_no_api_calls(tmp_path, monkeypatch):
         tmp_path,
         {"shorts_2026-12-20.mp4": {"playlists": ["shorts"], "comment_id": "CMT1"}},
     )
-    calls = _install_fake_manage(
-        monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"}
-    )
+    calls = _install_fake_manage(monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"})
     records = youtube_upload.load_upload_records(tmp_path)
     post_upload_hooks(
         records,
@@ -273,15 +269,11 @@ def test_post_upload_hooks_second_run_makes_no_api_calls(tmp_path, monkeypatch):
     assert calls["comment"] == []
 
 
-def test_post_upload_hooks_retries_missing_comment_after_playlists_done(
-    tmp_path, monkeypatch
-):
+def test_post_upload_hooks_retries_missing_comment_after_playlists_done(tmp_path, monkeypatch):
     """playlists 已完成但 comment_id 缺(上次失敗/長片晚到)→ 仍要補留言。"""
     _set_env(monkeypatch)
     _seed_records(tmp_path, {"shorts_2026-12-20.mp4": {"playlists": ["shorts"]}})
-    calls = _install_fake_manage(
-        monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"}
-    )
+    calls = _install_fake_manage(monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"})
     records = youtube_upload.load_upload_records(tmp_path)
     post_upload_hooks(
         records,
@@ -334,9 +326,7 @@ def test_post_upload_hooks_retries_only_missing_playlist_keys(tmp_path, monkeypa
 def test_playlists_toggle_off_does_not_disable_shorts_comment(tmp_path, monkeypatch):
     _set_env(monkeypatch, playlists="0", shorts_comment="1")
     _seed_records(tmp_path)
-    calls = _install_fake_manage(
-        monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"}
-    )
+    calls = _install_fake_manage(monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"})
     records = youtube_upload.load_upload_records(tmp_path)
     post_upload_hooks(
         records,
@@ -398,9 +388,7 @@ def test_both_toggles_off_returns_before_any_manage_call(tmp_path, monkeypatch):
 def test_post_upload_hooks_skips_when_manage_token_missing(tmp_path, monkeypatch):
     _set_env(monkeypatch)
     _seed_records(tmp_path)
-    calls = _install_fake_manage(
-        monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"}
-    )
+    calls = _install_fake_manage(monkeypatch, tmp_path, playlists={"shorts": "P_SHORTS"})
     monkeypatch.setattr(ym, "MANAGE_TOKEN_PATH", tmp_path / "absent.json")
     records = youtube_upload.load_upload_records(tmp_path)
     post_upload_hooks(
@@ -417,9 +405,7 @@ def test_post_upload_hooks_skips_when_manage_token_missing(tmp_path, monkeypatch
     assert "comment_id" not in saved["shorts_2026-12-20.mp4"]
 
 
-def test_post_upload_hooks_swallows_manage_token_system_exit(
-    tmp_path, monkeypatch, caplog
-):
+def test_post_upload_hooks_swallows_manage_token_system_exit(tmp_path, monkeypatch, caplog):
     """管理權杖 fail() 的 SystemExit 不得傳出 hooks(會讓上傳腳本非零退出)。"""
     _set_env(monkeypatch)
     _seed_records(tmp_path)
@@ -474,9 +460,7 @@ def test_verify_channel_accepts_owned_matching_channel(monkeypatch):
     monkeypatch.setattr(
         ym,
         "_api",
-        _fake_channels_api(
-            [{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}], []
-        ),
+        _fake_channels_api([{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}], []),
     )
     assert ym.verify_channel(_logger(), "TOK") is True
 
@@ -485,9 +469,7 @@ def test_verify_channel_rejects_wrong_handle(monkeypatch):
     monkeypatch.setattr(
         ym,
         "_api",
-        _fake_channels_api(
-            [{"id": "UCY", "snippet": {"customUrl": "@someone-else"}}], []
-        ),
+        _fake_channels_api([{"id": "UCY", "snippet": {"customUrl": "@someone-else"}}], []),
     )
     assert ym.verify_channel(_logger(), "TOK") is False
 
@@ -497,9 +479,7 @@ def test_verify_channel_brand_fallback_requires_env_flag(monkeypatch):
     monkeypatch.setattr(
         ym,
         "_api",
-        _fake_channels_api(
-            [], [{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}]
-        ),
+        _fake_channels_api([], [{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}]),
     )
     assert ym.verify_channel(_logger(), "TOK") is False
     monkeypatch.setenv("YOUTUBE_MANAGE_BRAND_FALLBACK", "1")
@@ -538,11 +518,7 @@ def test_ensure_playlists_brand_account_lists_by_channel_id(monkeypatch, tmp_pat
         if path == "channels":
             if params.get("mine") == "true":
                 return {"items": []}
-            return {
-                "items": [
-                    {"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}
-                ]
-            }
+            return {"items": [{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}]}
         if path == "playlists" and method == "GET":
             assert params.get("channelId") == "UCX", params
             assert "mine" not in params, params
@@ -553,14 +529,12 @@ def test_ensure_playlists_brand_account_lists_by_channel_id(monkeypatch, tmp_pat
 
     monkeypatch.setattr(ym, "_api", fake_api)
     assert ym.ensure_playlists(_logger(), "TOK") == {"tech": "PL_NEW"}
-    assert json.loads(
-        (tmp_path / "playlists.json").read_text(encoding="utf-8")
-    ) == {"tech": "PL_NEW"}
+    assert json.loads((tmp_path / "playlists.json").read_text(encoding="utf-8")) == {
+        "tech": "PL_NEW"
+    }
 
 
-def test_ensure_playlists_deletes_playlist_created_on_wrong_channel(
-    monkeypatch, tmp_path
-):
+def test_ensure_playlists_deletes_playlist_created_on_wrong_channel(monkeypatch, tmp_path):
     """品牌帳號 fallback 時,建立結果的 channelId 不符就刪掉剛建的清單。"""
     monkeypatch.setenv("YOUTUBE_MANAGE_BRAND_FALLBACK", "1")
     monkeypatch.setattr(ym, "PLAYLISTS", {"tech": ("TechSnack Daily", "desc")})
@@ -572,11 +546,7 @@ def test_ensure_playlists_deletes_playlist_created_on_wrong_channel(
         if path == "channels":
             if params.get("mine") == "true":
                 return {"items": []}
-            return {
-                "items": [
-                    {"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}
-                ]
-            }
+            return {"items": [{"id": "UCX", "snippet": {"customUrl": "@techsnack-daily"}}]}
         if path == "playlists" and method == "GET":
             return {"items": []}
         if path == "playlists" and method == "POST":
@@ -609,11 +579,10 @@ def test_api_returns_none_on_non_json_and_connection_error(monkeypatch):
     monkeypatch.setattr(ym.httpx, "request", boom)
     assert ym._api(_logger(), "GET", "channels", "TOK") is None
 
+
 def test_authorize_manage_token_saves_token_to_manage_path(monkeypatch, tmp_path):
     monkeypatch.setattr(ym, "MANAGE_TOKEN_PATH", tmp_path / "manage.json")
-    monkeypatch.setattr(
-        ym, "DESKTOP_CLIENT_SECRET_PATH", tmp_path / "desktop.json"
-    )
+    monkeypatch.setattr(ym, "DESKTOP_CLIENT_SECRET_PATH", tmp_path / "desktop.json")
     calls = {}
 
     def fake_load(logger, path):

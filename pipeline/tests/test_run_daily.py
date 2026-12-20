@@ -34,9 +34,7 @@ def test_run_invokes_module_main_with_argv(monkeypatch, tmp_path):
 
 
 def test_run_propagates_nonzero_exit(monkeypatch, tmp_path):
-    mod_dir = _make_module(
-        tmp_path, "fake_step_fail", "import sys\ndef main():\n    sys.exit(3)\n"
-    )
+    mod_dir = _make_module(tmp_path, "fake_step_fail", "import sys\ndef main():\n    sys.exit(3)\n")
     monkeypatch.syspath_prepend(str(mod_dir))
     with pytest.raises(SystemExit) as exc:
         run_daily.run("fake_step_fail", [], logging.getLogger("t"))

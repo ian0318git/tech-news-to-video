@@ -346,9 +346,7 @@ def fresh_item_indices(items: list, history: list, today: str) -> list[int]:
     ]
 
 
-def pick_topic(
-    items: list, ranking: list, history: list, today: str
-) -> tuple[dict, dict]:
+def pick_topic(items: list, ranking: list, history: list, today: str) -> tuple[dict, dict]:
     """依排名挑選,跳過 HISTORY_DAYS 天內已選過的主題。
 
     ranking: Gemini 的 [{index, title, ...}] 列表(已依分數排序)。
@@ -378,9 +376,7 @@ def pick_topic(
         # Gemini 回傳畸形條目(缺 index / 非數字 / 越界)不該變成一條 traceback —
         # 計數發警告後跳過。2026-10-08:新 prompt 要求「每一則都要排名」,
         # ranking 變長、出現壞 index 的機會上升。
-        logger.warning(
-            f"[WARN] ranking 有 {invalid} 則條目 index 無效(缺欄位/非數字/越界),已跳過"
-        )
+        logger.warning(f"[WARN] ranking 有 {invalid} 則條目 index 無效(缺欄位/非數字/越界),已跳過")
     if not available:
         if not ranking:
             # 空陣列時 invalid 也是 0,會落進下面的「全部 index 無效」而語意
@@ -422,9 +418,7 @@ def pick_topic(
     return items[int(entry["index"])], entry
 
 
-def apply_dedup_choice(
-    top1: dict, chosen: dict, chosen_entry: dict, idx: int, logger
-) -> dict:
+def apply_dedup_choice(top1: dict, chosen: dict, chosen_entry: dict, idx: int, logger) -> dict:
     """去重改選後,把 top1 的識別欄位換成真正選中的那篇。
 
     Gemini 的 top1 描述的是它自己排的 #1;pick_topic 若因去重窗口改選了別則,
@@ -566,8 +560,7 @@ def main() -> None:
     if not (0 <= idx < len(items)):
         fail(
             logger,
-            f"ranking 條目 index 無效: {chosen_entry.get('index')!r}"
-            f"(有效範圍 0-{len(items) - 1})",
+            f"ranking 條目 index 無效: {chosen_entry.get('index')!r}(有效範圍 0-{len(items) - 1})",
             json.dumps(chosen_entry, ensure_ascii=False),
         )
 
@@ -590,13 +583,10 @@ def main() -> None:
     # 一併寫入 url — 之後的比對才有穩定的鍵可用(舊條目沒有 url,靠標題鍵涵蓋)。
     keys = topic_keys(chosen["title"], chosen.get("url", ""))
     if not any(
-        h.get("date") == today
-        and topic_keys(h.get("title", ""), h.get("url", "")) & keys
+        h.get("date") == today and topic_keys(h.get("title", ""), h.get("url", "")) & keys
         for h in history
     ):
-        history.append(
-            {"date": today, "title": chosen["title"], "url": chosen.get("url", "")}
-        )
+        history.append({"date": today, "title": chosen["title"], "url": chosen.get("url", "")})
     cutoff = date.fromisoformat(today) - timedelta(days=HISTORY_DAYS - 1)
     pruned: list[dict] = []
     for h in history:

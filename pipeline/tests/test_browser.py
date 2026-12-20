@@ -4,10 +4,7 @@ from _browser import resolve_article_url
 
 
 def test_non_google_url_passthrough():
-    assert (
-        resolve_article_url("https://example.com/article")
-        == "https://example.com/article"
-    )
+    assert resolve_article_url("https://example.com/article") == "https://example.com/article"
 
 
 def test_google_redirect_without_browser_returns_none_or_url():

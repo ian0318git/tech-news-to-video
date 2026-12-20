@@ -112,7 +112,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Same Playwright 1.57 / ubuntu-26.04 constraint as test.yml.
+        os: [ubuntu-24.04, windows-latest]
     env:
       # Pin Playwright's browser install dir to a single workspace-relative
       # path on every OS — see test.yml for the rationale (sidesteps the
@@ -330,7 +331,7 @@ jobs:
           # the run — so disable enforcement for filtered dispatches (codex).
           unset E2E_ENFORCE_COVERAGE_FLOOR
           uv run pytest -s -v --tb=short --reruns 1 --reruns-delay 30 -- "$TEST_FILTER"
-        elif [ "$MATRIX_OS" = "ubuntu-latest" ]; then
+        elif [ "$MATRIX_OS" = "ubuntu-24.04" ]; then
           # Linux: run all E2E tests except variants
           uv run pytest tests/e2e -m "not variants" -s -v --tb=short --reruns 1 --reruns-delay 30
         else
@@ -384,7 +385,7 @@ jobs:
       # secret gate as the steps above.
       if: |
         needs.resolve-branch.outputs.is_standard == 'true'
-        && matrix.os == 'ubuntu-latest'
+        && matrix.os == 'ubuntu-24.04'
       env:
         NOTEBOOKLM_READ_ONLY_NOTEBOOK_ID: ${{ secrets.NOTEBOOKLM_READ_ONLY_NOTEBOOK_ID }}
         NOTEBOOKLM_GENERATION_NOTEBOOK_ID: ${{ secrets.NOTEBOOKLM_GENERATION_NOTEBOOK_ID }}

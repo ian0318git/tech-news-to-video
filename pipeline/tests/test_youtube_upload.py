@@ -31,9 +31,7 @@ from youtube_upload import (
 
 
 def _write_top1(cdir, payload: dict) -> None:
-    (cdir / "top1.json").write_text(
-        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-    )
+    (cdir / "top1.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
 def test_build_metadata_uses_viral_title(tmp_path):
@@ -52,15 +50,11 @@ def test_build_metadata_uses_viral_title(tmp_path):
     )
     channel = {"title_prefix": "Embedded Linux Daily"}
 
-    long_title, _, _ = build_metadata(
-        tmp_path, channel, tmp_path / "video_2026-10-08.branded.mp4"
-    )
+    long_title, _, _ = build_metadata(tmp_path, channel, tmp_path / "video_2026-10-08.branded.mp4")
     assert long_title == "Fined $5.7B! EU Hits Chip Giant"
     assert "Embedded Linux Daily" not in long_title
 
-    shorts_title, _, _ = build_metadata(
-        tmp_path, channel, tmp_path / "shorts_2026-10-08.mp4"
-    )
+    shorts_title, _, _ = build_metadata(tmp_path, channel, tmp_path / "shorts_2026-10-08.mp4")
     assert shorts_title == "Chip Giant Fined $5.7B!"
 
 
@@ -134,9 +128,7 @@ def test_build_metadata_falls_back_to_news_title(tmp_path):
         tmp_path,
         {"news": {"title": "Plain headline", "url": "https://x", "source": "S"}},
     )
-    title, _, _ = build_metadata(
-        tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4"
-    )
+    title, _, _ = build_metadata(tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4")
     assert title == "Plain headline"
 
 
@@ -222,9 +214,7 @@ def test_build_metadata_never_leaves_hanging_title(tmp_path, bad_title):
         tmp_path,
         {"date": "2026-10-08", "video_title": None, "news": {"title": bad_title}},
     )
-    title, _, _ = build_metadata(
-        tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4"
-    )
+    title, _, _ = build_metadata(tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4")
     # 走的是 filename_title,所以**帶前綴** —— 內容標題不加前綴,這條沒有內容
     # 可放,前綴是唯一認得出節目的資訊(與下面 without_top1 同一條規則)。
     assert title == "P - video 2026-10-08"
@@ -234,9 +224,7 @@ def test_build_metadata_never_leaves_hanging_title(tmp_path, bad_title):
 def test_build_metadata_tolerates_non_dict_news(tmp_path):
     """JSON 的 "news": null / 字串 → 不可 AttributeError 崩在最後一步上傳。"""
     _write_top1(tmp_path, {"date": "2026-10-08", "news": None, "video_title": "V!"})
-    title, _, _ = build_metadata(
-        tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4"
-    )
+    title, _, _ = build_metadata(tmp_path, {"title_prefix": "P"}, tmp_path / "video_2026-10-08.mp4")
     assert title == "V!"
 
 
@@ -299,9 +287,7 @@ def test_build_description_keeps_marker_when_head_is_huge(head_len):
 
 def test_build_description_hashtags_line_before_attribution_and_marker():
     """hashtags 一行在訂閱引導之後、出處之前;program 標記仍是最後一行。"""
-    desc = build_description(
-        "Headline", "embedded", ["#EmbeddedLinux", "#Linux", "#Firmware"]
-    )
+    desc = build_description("Headline", "embedded", ["#EmbeddedLinux", "#Linux", "#Firmware"])
     lines = desc.splitlines()
     assert lines[-1] == "program: embedded"
     assert "subscribe to TechSnack Daily" in desc

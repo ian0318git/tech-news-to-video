@@ -103,9 +103,7 @@ def fetch_recent_videos(logger, token: str, uploads_playlist: str, limit: int = 
     ids = [it["contentDetails"]["videoId"] for it in listing.get("items", [])]
     if not ids:
         return []
-    stats = api_get(
-        logger, "videos", token, part="statistics,snippet", id=",".join(ids)
-    )
+    stats = api_get(logger, "videos", token, part="statistics,snippet", id=",".join(ids))
     videos = []
     for item in stats.get("items", []):
         st = item.get("statistics", {})

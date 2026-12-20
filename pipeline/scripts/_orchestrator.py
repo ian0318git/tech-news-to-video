@@ -65,9 +65,7 @@ def run_video_flow(
     cli.sync_sources(urls, logger)
 
     # 4. 生成 + 下載
-    cli.generate_video(
-        desc, fmt, logger, timeout=timeout, style=style, style_prompt=style_prompt
-    )
+    cli.generate_video(desc, fmt, logger, timeout=timeout, style=style, style_prompt=style_prompt)
     logger.info(f"[OK] {fmt} 生成完成")
     cli.download_video(video_path, logger)
 

@@ -158,7 +158,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Pin Linux to 24.04: Playwright 1.57 does not support chromium on
+        # ubuntu-26.04-x64, which ``ubuntu-latest`` now resolves to.
+        os: [ubuntu-24.04, macos-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     env:
       # Pin Playwright's browser install dir to a single workspace-relative

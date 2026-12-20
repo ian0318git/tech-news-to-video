@@ -144,10 +144,7 @@ def fetch_source(url: str, label: str, *, strict: bool) -> str | None:
             deadline=FETCH_DEADLINE,
         )
     except _http.GuardTimeoutError:
-        msg = (
-            f"{label} 抓取逾時(DNS/連線卡住 > {FETCH_DEADLINE:.0f}s)"
-            "— 快速失敗,待下一輪重試"
-        )
+        msg = f"{label} 抓取逾時(DNS/連線卡住 > {FETCH_DEADLINE:.0f}s)— 快速失敗,待下一輪重試"
         if strict:
             fail(logger, msg)
         logger.warning(f"[WARN] {msg};跳過此來源")
@@ -157,9 +154,7 @@ def fetch_source(url: str, label: str, *, strict: bool) -> str | None:
         # 不一起接住的話,strict=False 仍會讓整個頻道 crash。
         if strict:
             raise
-        logger.warning(
-            f"[WARN] {label} 連線失敗({type(exc).__name__}: {exc});跳過此來源"
-        )
+        logger.warning(f"[WARN] {label} 連線失敗({type(exc).__name__}: {exc});跳過此來源")
         return None
     if resp.status_code != 200:
         msg = f"{label} 回傳 HTTP {resp.status_code}"
@@ -172,9 +167,7 @@ def fetch_source(url: str, label: str, *, strict: bool) -> str | None:
 
 def fetch_rss(channel: dict) -> str:
     """抓 Google News RSS(單一來源模式,既有測試與呼叫端依賴此行為)。"""
-    return fetch_source(
-        google_url(channel), f"Google News RSS ({channel['slug']})", strict=True
-    )
+    return fetch_source(google_url(channel), f"Google News RSS ({channel['slug']})", strict=True)
 
 
 def _node_text(node) -> str:
@@ -238,9 +231,7 @@ def parse_feed(
             continue
         # Google News 的 RSS 有 <source> 子節點;直接來源用設定檔的 name。
         source = _child_text(node, "source") or source_name
-        summary = _clean_summary(
-            _child_text(node, "description", "summary", "content")
-        )
+        summary = _clean_summary(_child_text(node, "description", "summary", "content"))
         items.append(
             {
                 "title": title,
@@ -248,7 +239,11 @@ def parse_feed(
                 "source": source,
                 "summary": summary[:500],
                 "published": _child_text(
-                    node, "pubDate", "published", "updated", f"{ATOM}published",
+                    node,
+                    "pubDate",
+                    "published",
+                    "updated",
+                    f"{ATOM}published",
                     f"{ATOM}updated",
                 ),
             }
@@ -286,9 +281,7 @@ def item_title_key(title: str) -> str:
     """
     base = re.sub(r"\s+-\s+.*$", "", title.strip())
     candidate = (
-        base
-        if len(re.sub(r"[^a-z0-9]+", "", base.lower())) >= MIN_TITLE_BASE_LEN
-        else title
+        base if len(re.sub(r"[^a-z0-9]+", "", base.lower())) >= MIN_TITLE_BASE_LEN else title
     )
     return re.sub(r"[^a-z0-9]+", "", candidate.lower())[:120]
 
@@ -345,9 +338,7 @@ def gather_items(channel: dict) -> list[dict]:
         batches.append(items)
         logger.info(f"[INFO] {feed['name']}: {len(items)} 則")
 
-    xml = fetch_source(
-        google_url(channel), f"Google News RSS ({channel['slug']})", strict=False
-    )
+    xml = fetch_source(google_url(channel), f"Google News RSS ({channel['slug']})", strict=False)
     if xml is None:
         failed += 1
     else:

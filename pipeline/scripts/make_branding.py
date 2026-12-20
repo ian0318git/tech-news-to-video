@@ -20,15 +20,15 @@ logger = setup_logging("make_branding")
 BRAND_DIR = OUTPUT_DIR / "branding"
 FONT = "Liberation Sans"
 MONO = "Liberation Mono"  # libass 用字體名稱
-OUT_W, OUT_H, FPS = 1280, 720, 24      # 最終輸出
+OUT_W, OUT_H, FPS = 1280, 720, 24  # 最終輸出
 SCALE = 2
-W, H = OUT_W * SCALE, OUT_H * SCALE    # 內部渲染 2x → 真超採樣
+W, H = OUT_W * SCALE, OUT_H * SCALE  # 內部渲染 2x → 真超採樣
 FFMPEG = Path.home() / "bin" / "ffmpeg"
 if not FFMPEG.exists():
     FFMPEG = Path("/usr/bin/ffmpeg")
 
-BG_C0 = "0x0b1024"   # 深炭藍
-BG_C1 = "0x232a4d"   # 靛藍
+BG_C0 = "0x0b1024"  # 深炭藍
+BG_C1 = "0x232a4d"  # 靛藍
 ACCENT = "0x2dd4bf"  # 青綠(與 embedded HUD 同色系)
 
 ASS_HEADER = """[Script Info]
@@ -106,14 +106,19 @@ def _grid(start: float, end: float) -> str:
 
 def _vias(start: float, end: float, pts: list[tuple[int, int]]) -> str:
     """焊點: 走線轉折/端點的小方塊(PCB 真實感)。"""
-    shapes = [f"m {x - 10} {y - 10} l {x + 10} {y - 10} l {x + 10} {y + 10} l {x - 10} {y + 10}" for x, y in pts]
+    shapes = [
+        f"m {x - 10} {y - 10} l {x + 10} {y - 10} l {x + 10} {y + 10} l {x - 10} {y + 10}"
+        for x, y in pts
+    ]
     return (
         f"Dialogue: 0,{_ts(start)},{_ts(end)},Trace,,0,0,0,,"
         f"{{\\alpha&H70&\\p1}}" + " ".join(shapes) + "{\\p0}"
     )
 
 
-def write_ass(path: Path, lines: list[tuple[float, float, str, str, int, int]], traces: list) -> None:
+def write_ass(
+    path: Path, lines: list[tuple[float, float, str, str, int, int]], traces: list
+) -> None:
     """lines: [(開始秒, 結束秒, Style 名, 文字, x, y)];traces: 額外繪製事件字串。"""
     events = []
     for start, end, style, text, x, y in lines:
@@ -124,7 +129,9 @@ def write_ass(path: Path, lines: list[tuple[float, float, str, str, int, int]], 
             f"{{\\fad(600,400){sp}{anchor}\\pos({x},{y})}}{text}"
         )
     events.extend(traces)
-    path.write_text(ASS_HEADER.format(W=W, H=H, FONT=FONT) + "\n".join(events) + "\n", encoding="utf-8")
+    path.write_text(
+        ASS_HEADER.format(W=W, H=H, FONT=FONT) + "\n".join(events) + "\n", encoding="utf-8"
+    )
 
 
 def audio_filters(sfx_events: list[tuple[float, str]], duration: float) -> tuple[list[str], str]:
@@ -162,16 +169,13 @@ def build(
 
     # 背景: 指定圖片(scale/crop 到 2x 畫布)或程式化漸層
     if bg_image:
-        vf = (
-            f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,"
-            f"crop={W}:{H}[bg0]"
-        )
+        vf = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}[bg0]"
         scrim_color, glow_size = "0x000000@0.20", 1500  # 黑色柔光暈 → 文字可讀
     else:
         vf = "[0:v]null[bg0]"
         scrim_color, glow_size = ACCENT, 1200
     vf += ";[2:v]format=rgba,gblur=sigma=300[glow]"
-    vf += f";[bg0][glow]overlay=x={ (W - glow_size) // 2 }:y={ (H - glow_size) // 2 }[bg]"
+    vf += f";[bg0][glow]overlay=x={(W - glow_size) // 2}:y={(H - glow_size) // 2}[bg]"
     vf += f";[bg]subtitles={ass_file}"
     if scanline:
         vf += f",drawbox=x=0:y='mod(t*300,{H})':w={W}:h=6:color={ACCENT}@0.07:t=fill"
@@ -188,27 +192,50 @@ def build(
         cmd += ["-i", str(bg_image)]
     else:
         cmd += [
-            "-f", "lavfi", "-i",
+            "-f",
+            "lavfi",
+            "-i",
             f"gradients=size={W}x{H}:rate={FPS}:speed=0.02:c0={BG_C0}:c1={BG_C1}:nb_colors=2",
         ]
-    cmd += ["-f", "lavfi", "-i", music,
-        "-f", "lavfi", "-i", f"color=c={scrim_color}:s={glow_size}x{glow_size}:r={FPS}",
+    cmd += [
+        "-f",
+        "lavfi",
+        "-i",
+        music,
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c={scrim_color}:s={glow_size}x{glow_size}:r={FPS}",
     ]
     for src in sfx_inputs:
         cmd += ["-f", "lavfi", "-i", src]
     cmd += [
         "-filter_complex",
-        (
-            f"{vf};{audio_fc}"
-        ),
-        "-map", "[vout]", "-map", "[aout]",
-        "-t", str(duration),
-        "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k",
+        (f"{vf};{audio_fc}"),
+        "-map",
+        "[vout]",
+        "-map",
+        "[aout]",
+        "-t",
+        str(duration),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
         str(out),
     ]
     logger.info(f"$ ffmpeg build {name} ...")
-    proc = subprocess.run([str(FFMPEG), "-hide_banner", "-loglevel", "error", "-y", *cmd], check=False)
+    proc = subprocess.run(
+        [str(FFMPEG), "-hide_banner", "-loglevel", "error", "-y", *cmd], check=False
+    )
     if proc.returncode != 0:
         fail(logger, f"ffmpeg 失敗 (exit {proc.returncode})")
     logger.info(f"[PASS] {name}: {out}")

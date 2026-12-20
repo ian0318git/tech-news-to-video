@@ -76,7 +76,10 @@ def fetch_durations(logger, token: str, vids: list[str]) -> dict[str, int]:
     out: dict[str, int] = {}
     for i in range(0, len(vids), 50):
         data = _api(
-            logger, "GET", "videos", token,
+            logger,
+            "GET",
+            "videos",
+            token,
             params={
                 "part": "contentDetails",
                 "id": ",".join(vids[i : i + 50]),
@@ -87,9 +90,7 @@ def fetch_durations(logger, token: str, vids: list[str]) -> dict[str, int]:
         for item in data.get("items", []):
             vid = item.get("id")
             if vid:
-                out[vid] = duration_seconds(
-                    item.get("contentDetails", {}).get("duration", "")
-                )
+                out[vid] = duration_seconds(item.get("contentDetails", {}).get("duration", ""))
     return out
 
 
@@ -116,9 +117,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="實際寫入(預設乾跑)")
     parser.add_argument(
-        "--limit", type=int, default=70,
+        "--limit",
+        type=int,
+        default=70,
         help="本次最多寫入次數(每次 50 units;預設 70 = 3,500 units,"
-             "保留當天上傳 4,800 units 與 hooks 的配額)",
+        "保留當天上傳 4,800 units 與 hooks 的配額)",
     )
     args = parser.parse_args()
     if args.limit < 1:
@@ -159,10 +162,7 @@ def main() -> None:
     playlists = ensure_playlists(logger, token)
     if not playlists:
         fail(logger, "取得/建立播放清單失敗,停止")
-    existing = {
-        key: playlist_video_ids(logger, token, pid)
-        for key, pid in playlists.items()
-    }
+    existing = {key: playlist_video_ids(logger, token, pid) for key, pid in playlists.items()}
     for key, ids in existing.items():
         if ids is None:
             logger.warning(f"[WARN] 播放清單 {key} 列舉失敗 — 本次不寫入該清單")
@@ -189,9 +189,7 @@ def main() -> None:
             else:
                 failed += 1
     if failed:
-        logger.warning(
-            f"[WARN] 回填結束但有失敗:加入 {writes},跳過已存在 {skipped},失敗 {failed}"
-        )
+        logger.warning(f"[WARN] 回填結束但有失敗:加入 {writes},跳過已存在 {skipped},失敗 {failed}")
         sys.exit(1)
     print(f"\n[PASS] 回填完成:加入 {writes},跳過已存在 {skipped},失敗 0")
 

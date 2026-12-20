@@ -88,9 +88,7 @@ def test_fetch_rss_keeps_existing_when_operator(monkeypatch):
         return httpx.Response(200, text="<rss/>")
 
     monkeypatch.setattr(httpx, "get", fake_get)
-    fetch_news.fetch_rss(
-        {**CH, "keyword": "embedded linux when:7d", "freshness": "14d"}
-    )
+    fetch_news.fetch_rss({**CH, "keyword": "embedded linux when:7d", "freshness": "14d"})
     decoded = urllib.parse.unquote(seen["url"])
     assert decoded.count("when:") == 1
     assert "when:7d" in decoded
@@ -228,9 +226,7 @@ def test_title_key_keeps_short_titles_with_suffix_distinct():
 
 
 def test_title_key_still_merges_long_titles_with_source_suffix():
-    a = fetch_news.item_title_key(
-        "A Very Long Headline About Something Big - Phoronix"
-    )
+    a = fetch_news.item_title_key("A Very Long Headline About Something Big - Phoronix")
     b = fetch_news.item_title_key("A Very Long Headline About Something Big")
     assert a == b
 
@@ -266,9 +262,7 @@ def test_feed_defs_rejects_malformed_config():
 def test_feed_defs_rejects_non_http_url():
     for url in ("ftp://x.example/rss", "not a url", "http://["):
         with pytest.raises(SystemExit):
-            fetch_news.feed_defs(
-                {"slug": "s", "feeds": [{"name": "X", "url": url}]}
-            )
+            fetch_news.feed_defs({"slug": "s", "feeds": [{"name": "X", "url": url}]})
 
 
 def test_feed_defs_allows_missing_feeds():
@@ -334,9 +328,7 @@ def test_gather_items_merges_feeds_and_google(monkeypatch):
             200, text=_rss(("G1", "https://g.example/1"), ("G2", "https://g.example/2"))
         ),
     }
-    monkeypatch.setattr(
-        fetch_news._http, "bounded_get", _fake_get(responses, _rss())
-    )
+    monkeypatch.setattr(fetch_news._http, "bounded_get", _fake_get(responses, _rss()))
     items = fetch_news.gather_items(channel)
     # 三個來源各兩則 → 輪流輸出,共 6 則,每個來源都有代表
     assert [i["title"] for i in items] == ["P1", "L1", "G1", "P2", "L2", "G2"]
@@ -360,13 +352,9 @@ def test_gather_items_tolerates_dead_and_bad_sources(monkeypatch):
         "bad.example": httpx.Response(500, text="nope"),
         "broken.example": httpx.Response(200, text="<rss><item>"),
         "good.example": httpx.Response(200, text=_rss(("OK1", "https://ok.example/1"))),
-        "news.google.com": httpx.Response(
-            200, text=_rss(("G1", "https://g.example/1"))
-        ),
+        "news.google.com": httpx.Response(200, text=_rss(("G1", "https://g.example/1"))),
     }
-    monkeypatch.setattr(
-        fetch_news._http, "bounded_get", _fake_get(responses, _rss())
-    )
+    monkeypatch.setattr(fetch_news._http, "bounded_get", _fake_get(responses, _rss()))
     items = fetch_news.gather_items(channel)
     assert [i["title"] for i in items] == ["OK1", "G1"]
     assert all(i["source"] != "Dead" for i in items)
@@ -384,7 +372,5 @@ def test_gather_items_fails_when_all_sources_fail(monkeypatch):
 def test_gather_items_respects_news_limit(monkeypatch):
     channel = {"slug": "embedded", "keyword": "embedded linux"}
     monkeypatch.setattr(fetch_news, "LIMIT", 1)
-    monkeypatch.setattr(
-        fetch_news._http, "bounded_get", _fake_get({}, SAMPLE_RSS)
-    )
+    monkeypatch.setattr(fetch_news._http, "bounded_get", _fake_get({}, SAMPLE_RSS))
     assert len(fetch_news.gather_items(channel)) == 1

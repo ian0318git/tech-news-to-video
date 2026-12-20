@@ -34,9 +34,7 @@ def run_cli(args, logger, timeout: int | None = DEFAULT_CLI_TIMEOUT) -> str:
     """
     cmd = [str(CLI), *args]
     logger.info(f"$ {CLI.name} {' '.join(args)}")
-    proc = subprocess.run(
-        cmd, capture_output=True, text=True, timeout=timeout, check=False
-    )
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     if proc.stdout:
         logger.info(proc.stdout.rstrip())
     if proc.returncode != 0:
@@ -81,9 +79,7 @@ def run_live(args, logger, timeout: int | None = None) -> str:
     t.join(timeout=5)
     err = proc.stderr.read() or ""
     if proc.returncode != 0:
-        fail(
-            logger, f"指令失敗 (exit {proc.returncode}): {' '.join(args)}", err.rstrip()
-        )
+        fail(logger, f"指令失敗 (exit {proc.returncode}): {' '.join(args)}", err.rstrip())
     return "".join(chunks)
 
 
@@ -265,9 +261,7 @@ def sync_sources(urls: list[str], logger) -> None:
             logger.warning(f"[WARN] 來源加入失敗(記錄,繼續): {url}")
     if ok == 0:
         fail(logger, "沒有可用來源(全部已存在但無效,或全部加入失敗)", "\n".join(failed))
-    logger.info(
-        f"[INFO] 來源: {ok} 可用 / {len(failed)} 失敗{f'({failed})' if failed else ''}"
-    )
+    logger.info(f"[INFO] 來源: {ok} 可用 / {len(failed)} 失敗{f'({failed})' if failed else ''}")
 
     # 重新列出: add 成功但伺服器端抓取失敗的來源可能出現 error 狀態
     listed = source_list(logger)
@@ -282,7 +276,5 @@ def sync_sources(urls: list[str], logger) -> None:
                 "\n".join(f"{s.get('title')} ({s.get('id')})" for s in errors),
             )
         for s in errors:
-            logger.warning(
-                f"[WARN] 來源 {s.get('title')} 狀態為 error,刪除: {s.get('id')}"
-            )
+            logger.warning(f"[WARN] 來源 {s.get('title')} 狀態為 error,刪除: {s.get('id')}")
             source_delete(s["id"], logger)

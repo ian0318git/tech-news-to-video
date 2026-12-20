@@ -183,11 +183,11 @@ def main() -> None:
         for entry in history:
             known |= topic_keys(entry.get("title", ""), entry.get("url", ""))
 
-        added = [
-            e for e in arts.values() if not (topic_keys(e["title"], e["url"]) & known)
-        ]
-        print(f"[{slug}] history {len(history)} 筆 → 補 {len(added)} 筆 "
-              f"→ {len(history) + len(added)} 筆")
+        added = [e for e in arts.values() if not (topic_keys(e["title"], e["url"]) & known)]
+        print(
+            f"[{slug}] history {len(history)} 筆 → 補 {len(added)} 筆 "
+            f"→ {len(history) + len(added)} 筆"
+        )
 
         if not added:
             continue

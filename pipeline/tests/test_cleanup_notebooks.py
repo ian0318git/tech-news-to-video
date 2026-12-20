@@ -95,9 +95,7 @@ def test_corrupt_state_skips(tmp_path, logs_dir, logger, fake_run_cli):
 
 
 def test_missing_state_skips(tmp_path, logs_dir, logger, fake_run_cli):
-    result = sweep_state_file(
-        tmp_path / "nope.json", TODAY, logs_dir, dry_run=False, logger=logger
-    )
+    result = sweep_state_file(tmp_path / "nope.json", TODAY, logs_dir, dry_run=False, logger=logger)
     assert result is None
     assert fake_run_cli == []
 
@@ -163,7 +161,9 @@ def test_listed_dedupe_with_seen(logs_dir, logger, fake_run_cli):
     """state 掃描已處理過的 id 不再重複刪。"""
     items = [_item("nb-state", "2026-08-01 Embedded - X")]
     (logs_dir / "done_2026-08-01.marker").touch()
-    sweep_listed_notebooks(items, TODAY, logs_dir, dry_run=False, logger=logger, seen_ids={"nb-state"})
+    sweep_listed_notebooks(
+        items, TODAY, logs_dir, dry_run=False, logger=logger, seen_ids={"nb-state"}
+    )
     assert fake_run_cli == []
 
 

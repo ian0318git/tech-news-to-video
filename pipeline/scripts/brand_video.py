@@ -27,7 +27,10 @@ FFMPEG_TIMEOUT = 900
 def _duration(file: Path) -> float | None:
     proc = subprocess.run(
         [str(FFMPEG), "-hide_banner", "-i", str(file), "-f", "null", "-"],
-        capture_output=True, text=True, check=False, timeout=FFMPEG_TIMEOUT,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=FFMPEG_TIMEOUT,
     )
     m = __import__("re").search(r"Duration: (\d+):(\d+):(\d+\.\d+)", proc.stderr)
     if not m:
@@ -49,22 +52,49 @@ def detect_end_card(file: Path, logger) -> float | None:
 
     # 1. 音訊: 尾部靜音(延伸到片尾)的起點
     sil_proc = subprocess.run(
-        [str(FFMPEG), "-hide_banner", "-i", str(file),
-         "-af", "silencedetect=noise=-35dB:d=0.8,ametadata=print:key=lavfi.silence_start",
-         "-f", "null", "-"],
-        capture_output=True, text=True, check=False, timeout=FFMPEG_TIMEOUT,
+        [
+            str(FFMPEG),
+            "-hide_banner",
+            "-i",
+            str(file),
+            "-af",
+            "silencedetect=noise=-35dB:d=0.8,ametadata=print:key=lavfi.silence_start",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=FFMPEG_TIMEOUT,
     )
-    starts = [float(m) for m in __import__("re").findall(r"silence_start: ([0-9.]+)", sil_proc.stderr)]
+    starts = [
+        float(m) for m in __import__("re").findall(r"silence_start: ([0-9.]+)", sil_proc.stderr)
+    ]
     audio_trim = max((s for s in starts if duration - s >= 1.0), default=None)
 
     # 2. 視訊: 最後一段完全靜止的起點
     frz_proc = subprocess.run(
-        [str(FFMPEG), "-hide_banner", "-i", str(file),
-         "-vf", "freezedetect=n=-50dB:d=1.5,metadata=print:key=lavfi.freezedetect.freeze_start",
-         "-an", "-f", "null", "-"],
-        capture_output=True, text=True, check=False, timeout=FFMPEG_TIMEOUT,
+        [
+            str(FFMPEG),
+            "-hide_banner",
+            "-i",
+            str(file),
+            "-vf",
+            "freezedetect=n=-50dB:d=1.5,metadata=print:key=lavfi.freezedetect.freeze_start",
+            "-an",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=FFMPEG_TIMEOUT,
     )
-    freezes = [float(m) for m in __import__("re").findall(r"freeze_start=([0-9.]+)", frz_proc.stderr)]
+    freezes = [
+        float(m) for m in __import__("re").findall(r"freeze_start=([0-9.]+)", frz_proc.stderr)
+    ]
     video_trim = max((f for f in freezes if duration - f >= 1.0), default=None)
 
     candidates = [t for t in (audio_trim, video_trim) if t is not None and t >= duration * 0.85]
@@ -83,6 +113,7 @@ def brand(file: Path, logger) -> Path:
 
     片頭/片尾可經 .env 的 BRAND_INTRO / BRAND_OUTRO 覆寫(支援自製素材)。
     """
+
     def resolve(p: str | Path) -> Path:
         p = Path(p)
         return p if p.is_absolute() else ROOT / p  # .env 相對路徑對齊專案根目錄
@@ -105,11 +136,28 @@ def brand(file: Path, logger) -> Path:
     logger.info(f"[INFO] 拼接品牌動畫: {file}")
     tmp = out.with_name(out.stem + ".tmp" + out.suffix)  # 先寫 temp,成功後原子替換
     trim_end = detect_end_card(file, logger)  # 裁掉 NotebookLM 結束卡
-    mid_v = f"[1:v]trim=end={trim_end},setpts=PTS-STARTPTS[v1]" if trim_end else "[1:v]fps=24,setpts=PTS-STARTPTS[v1]"
-    mid_a = f"[1:a]atrim=end={trim_end},asetpts=PTS-STARTPTS[a1]" if trim_end else "[1:a]aresample=44100[a1]"
+    mid_v = (
+        f"[1:v]trim=end={trim_end},setpts=PTS-STARTPTS[v1]"
+        if trim_end
+        else "[1:v]fps=24,setpts=PTS-STARTPTS[v1]"
+    )
+    mid_a = (
+        f"[1:a]atrim=end={trim_end},asetpts=PTS-STARTPTS[a1]"
+        if trim_end
+        else "[1:a]aresample=44100[a1]"
+    )
     cmd = [
-        str(FFMPEG), "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(intro), "-i", str(file), "-i", str(outro),
+        str(FFMPEG),
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(intro),
+        "-i",
+        str(file),
+        "-i",
+        str(outro),
         # 保留音訊(旁白 + 片頭尾音樂)— 之前 a=0 造成靜音 bug
         "-filter_complex",
         (
@@ -121,10 +169,22 @@ def brand(file: Path, logger) -> Path:
             f"[0:a]aresample=44100[a0];{mid_a};[2:a]aresample=44100[a2];"
             "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"
         ),
-        "-map", "[v]", "-map", "[a]",
-        "-c:v", "libx264", "-preset", "fast",
-        "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k",
+        "-map",
+        "[v]",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
         str(tmp),
     ]
     try:

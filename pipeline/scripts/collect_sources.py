@@ -10,8 +10,8 @@ import json
 import os
 import sys
 
-import httpx
 import _http
+import httpx
 from _browser import resolve_article_url
 from _common import (
     channel_dir,
@@ -169,9 +169,7 @@ def main() -> None:
         if reachable:
             ok_sources.append(s)
         else:
-            logger.warning(
-                f"[WARN] 無法存取 {s['url']}(HTTP {status or '連線失敗'}),已排除"
-            )
+            logger.warning(f"[WARN] 無法存取 {s['url']}(HTTP {status or '連線失敗'}),已排除")
 
     if not ok_sources:
         fail(logger, "所有建議來源都無法存取")
@@ -185,12 +183,8 @@ def main() -> None:
         cdir / "sources.json",
     )
     for s in ok_sources:
-        logger.info(
-            f"  [{s['category']}] {s['title']}  {s['url']}  (HTTP {s['http_status']})"
-        )
-    logger.info(
-        f"[PASS] 來源已寫入 {cdir / 'sources.json'}({len(ok_sources)} 個可達來源)"
-    )
+        logger.info(f"  [{s['category']}] {s['title']}  {s['url']}  (HTTP {s['http_status']})")
+    logger.info(f"[PASS] 來源已寫入 {cdir / 'sources.json'}({len(ok_sources)} 個可達來源)")
 
 
 if __name__ == "__main__":

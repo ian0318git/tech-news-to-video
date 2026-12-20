@@ -35,17 +35,11 @@ PLAYLISTS: dict[str, tuple[str, str]] = {
     ),
     "security": (
         "Cybersecurity",
-        (
-            "Botnets, malware, vulnerabilities and security incidents, "
-            "distilled daily."
-        ),
+        ("Botnets, malware, vulnerabilities and security incidents, distilled daily."),
     ),
     "shorts": (
         "TechSnack Shorts",
-        (
-            "60-second tech and embedded Linux briefings. "
-            "Full videos on the channel every morning."
-        ),
+        ("60-second tech and embedded Linux briefings. Full videos on the channel every morning."),
     ),
     "tech": (
         "TechSnack Daily",

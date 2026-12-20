@@ -160,10 +160,7 @@ def build_description(head_text: str, slug: object, hashtags: object = None) -> 
     """
     tail_lines = [
         "",
-        (
-            "🔔 New embedded Linux & AI tech briefings every morning — "
-            "subscribe to TechSnack Daily."
-        ),
+        ("🔔 New embedded Linux & AI tech briefings every morning — subscribe to TechSnack Daily."),
     ]
     tags_line = " ".join(normalize_hashtags(hashtags))
     if tags_line:
@@ -197,9 +194,7 @@ def apply_custom_title(custom_title: object, fallback: str, logger) -> str:
         return fallback
     cleaned = clean_headline(custom_title)
     if not cleaned:
-        logger.warning(
-            f"[WARN] --title {custom_title!r} 淨化後為空 — 改用自動產生的標題"
-        )
+        logger.warning(f"[WARN] --title {custom_title!r} 淨化後為空 — 改用自動產生的標題")
         return fallback
     return cleaned[:TITLE_MAX]
 
@@ -245,10 +240,7 @@ def post_upload_hooks(
     失敗、留言晚點才拿得到長片連結,下次 skip path 都會補)。
     """
     want_playlists = os.environ.get("PLAYLISTS", "1") != "0"
-    want_comment = (
-        file.name.startswith("shorts_")
-        and os.environ.get("SHORTS_COMMENT", "1") != "0"
-    )
+    want_comment = file.name.startswith("shorts_") and os.environ.get("SHORTS_COMMENT", "1") != "0"
     if not want_playlists and not want_comment:
         return
     try:
@@ -266,11 +258,7 @@ def post_upload_hooks(
         if not rec:
             return
         is_shorts = file.name.startswith("shorts_")
-        desired = (
-            classify(channel.get("slug"), title, is_shorts)
-            if want_playlists
-            else []
-        )
+        desired = classify(channel.get("slug"), title, is_shorts) if want_playlists else []
         done_playlists = list(rec.get("playlists") or [])
         missing = [key for key in desired if key not in done_playlists]
         need_comment = want_comment and not rec.get("comment_id")
@@ -278,8 +266,7 @@ def post_upload_hooks(
             return
         if not MANAGE_TOKEN_PATH.exists():
             logger.warning(
-                "[WARN] 沒有管理權杖,跳過播放清單/留言"
-                "(先跑 scripts/youtube_manage_auth.py 授權)"
+                "[WARN] 沒有管理權杖,跳過播放清單/留言(先跑 scripts/youtube_manage_auth.py 授權)"
             )
             return
         token = ensure_manage_token(logger, fatal=False)
@@ -297,9 +284,7 @@ def post_upload_hooks(
                 existing = playlist_video_ids(logger, token, pid)
                 if existing is None:
                     continue  # 列舉失敗就不加,避免重複
-                added_ok = video_id in existing or add_to_playlist(
-                    logger, token, pid, video_id
-                )
+                added_ok = video_id in existing or add_to_playlist(logger, token, pid, video_id)
                 if added_ok and key not in added:
                     added.append(key)
             if added != done_playlists:
@@ -519,9 +504,7 @@ def init_upload(
         timeout=60.0,
     )
     if resp.status_code not in (200, 201):
-        fail(
-            logger, f"建立上傳 session 失敗 (HTTP {resp.status_code})", resp.text[:1000]
-        )
+        fail(logger, f"建立上傳 session 失敗 (HTTP {resp.status_code})", resp.text[:1000])
     location = resp.headers.get("Location")
     if not location:
         fail(logger, "回應缺少 Location header", resp.text[:500])
@@ -552,9 +535,7 @@ def parse_range_end(range_header: str | None) -> int | None:
     return int(m.group(1)) + 1
 
 
-def decide_resume(
-    status_code: int, range_header: str | None, size: int
-) -> tuple[str, int | None]:
+def decide_resume(status_code: int, range_header: str | None, size: int) -> tuple[str, int | None]:
     """查詢 resumable session 狀態後的決定(純函式,可單元測試)。
 
     回傳 (動作, 參數):
@@ -646,9 +627,7 @@ def main() -> None:
     rec = records.get(file.name)
     if rec and rec.get("status") != "uploading" and not force:
         if rec.get("video_id"):
-            post_upload_hooks(
-                records, cdir, file, channel, rec["video_id"], rec.get("title", "")
-            )
+            post_upload_hooks(records, cdir, file, channel, rec["video_id"], rec.get("title", ""))
         logger.info(
             f"[INFO] {file.name} 已上傳過,跳過(用 --force 強制重傳): {rec.get('url', rec.get('video_id'))}"
         )
@@ -677,9 +656,7 @@ def main() -> None:
             video_id = _video_id_from(status_resp)
             record_done(records, cdir, file, video_id, title, privacy)
             post_upload_hooks(records, cdir, file, channel, video_id, title)
-            logger.info(
-                f"[PASS] 上次其實已上傳完成(回應遺失),補記: https://youtu.be/{video_id}"
-            )
+            logger.info(f"[PASS] 上次其實已上傳完成(回應遺失),補記: https://youtu.be/{video_id}")
             return
         if action == "resume":
             session_uri = rec["session_uri"]
@@ -705,15 +682,12 @@ def main() -> None:
         else:
             fail(
                 logger,
-                f"無法判定上次上傳狀態 (HTTP {status_resp.status_code}),"
-                "停止以避免重複上傳",
+                f"無法判定上次上傳狀態 (HTTP {status_resp.status_code}),停止以避免重複上傳",
                 status_resp.text[:1000],
             )
 
     if not session_uri:
-        session_uri = init_upload(
-            access_token, size, title, description, privacy, tags
-        )
+        session_uri = init_upload(access_token, size, title, description, privacy, tags)
         # 立即持久化 session — 之後任何崩潰/斷線,重跑都能續傳或查狀態,不會重複上傳
         records[file.name] = {"status": "uploading", "session_uri": session_uri}
         save_upload_records(records, cdir)

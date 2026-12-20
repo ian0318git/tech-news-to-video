@@ -13,10 +13,7 @@ from backfill_history import parse_video
 from rank_news import title_key
 
 NBSP = "\xa0"
-URL = (
-    "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5Yb0"
-    "?oc=5&hl=en-US&gl=US&ceid=US:en"
-)
+URL = "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5Yb0?oc=5&hl=en-US&gl=US&ceid=US:en"
 
 
 def _video(
@@ -133,9 +130,7 @@ def test_slug_from_description_marker_without_prefix():
 
 def test_prefix_still_attributes_legacy_video_without_marker():
     """舊影片沒有標記 → 前綴那條路必須留著,否則整批舊資料都歸屬不了。"""
-    rec = parse_video(
-        _video(title="TechSnack Daily - 2026-09-01 Something", desc=_desc("A", "B"))
-    )
+    rec = parse_video(_video(title="TechSnack Daily - 2026-09-01 Something", desc=_desc("A", "B")))
 
     assert rec["slug"] == "tech"
 

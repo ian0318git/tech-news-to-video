@@ -11,9 +11,7 @@ import time
 import httpx
 from _base import fail
 
-GEMINI_API_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-)
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # 2026-12-20:成功回應實測 54–85s(新標題 prompt 79.1s),但 2026-12-18/19 的 08:00
 # 起多輪都卡在 90s read timeout;Dec 19 的 timeout/503 重試還把 20 次/日配額
@@ -87,9 +85,7 @@ def daily_quota_hit(resp: httpx.Response) -> str:
         for violation in detail.get("violations") or []:
             if not isinstance(violation, dict):
                 continue
-            marker = (
-                f"{violation.get('quotaId', '')} {violation.get('quotaMetric', '')}"
-            ).lower()
+            marker = (f"{violation.get('quotaId', '')} {violation.get('quotaMetric', '')}").lower()
             if any(m in marker for m in DAILY_QUOTA_MARKERS):
                 quota_id = violation.get("quotaId", "?")
                 value = violation.get("quotaValue", "?")
@@ -130,7 +126,7 @@ def _call_model(
             )
             resp.raise_for_status()
             return resp
-        except httpx.HTTPStatusError:
+        except httpx.HTTPStatusError as exc:
             # 每日配額耗盡 → 重試只是白等(實測 retryDelay 可達 85477s ≈ 23.7h)。
             # cron 的 catch-up(*/15 8-14)每 15 分鐘再燒一次,一天 28 次全打在同一道
             # 牆上,log 被 274 筆同型 429 灌滿。直接失敗,訊息講清楚是「今天沒了」。
@@ -147,9 +143,7 @@ def _call_model(
                     )
             if resp.status_code in (429, 500, 502, 503, 504):
                 max_retries = (
-                    RATE_LIMIT_RETRIES
-                    if resp.status_code == 429
-                    else server_error_retries
+                    RATE_LIMIT_RETRIES if resp.status_code == 429 else server_error_retries
                 )
                 if attempt < max_retries:
                     wait = 5 * (attempt + 1)
@@ -160,7 +154,7 @@ def _call_model(
                     time.sleep(wait)
                     continue
                 if resp.status_code in (500, 502, 503, 504):
-                    raise GeminiServerError(resp)
+                    raise GeminiServerError(resp) from exc
             fail(logger, f"Gemini API 錯誤 (HTTP {resp.status_code})", resp.text[:2000])
         except httpx.HTTPError as exc:
             fail(logger, "Gemini API 連線失敗", str(exc))
@@ -198,9 +192,7 @@ def gemini_json(
         )
 
     if fallback_model is None:
-        fallback_model = os.environ.get(
-            "GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL
-        )
+        fallback_model = os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)
     fallback_model = (fallback_model or "").strip()
 
     try:
@@ -216,14 +208,11 @@ def gemini_json(
         primary_status = primary_exc.response.status_code
         if not fallback_model or fallback_model == model:
             fallback_state = (
-                "備援已停用"
-                if not fallback_model
-                else f"備援與主模型相同 ({fallback_model})"
+                "備援已停用" if not fallback_model else f"備援與主模型相同 ({fallback_model})"
             )
             fail(
                 logger,
-                f"Gemini API 錯誤 (HTTP {primary_status};5xx 重試耗盡,"
-                f"{fallback_state})",
+                f"Gemini API 錯誤 (HTTP {primary_status};5xx 重試耗盡,{fallback_state})",
                 primary_exc.response.text[:2000],
             )
         logger.warning(
