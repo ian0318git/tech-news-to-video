@@ -7,7 +7,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Status](https://img.shields.io/badge/status-live%20%E2%80%94%203%20videos%2Fday-green)
-![Tests](https://img.shields.io/badge/tests-399%20passing-green)
+![Tests](https://img.shields.io/badge/tests-436%20passing-green)
 ![AI](https://img.shields.io/badge/AI-Gemini%203.5%20Flash-8E75B2)
 
 **[English](#english) | [繁體中文](#zh-tw)**
@@ -20,7 +20,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 Tech News to Video is a production pipeline that runs every morning at **08:00 Australia/Sydney** on a headless Ubuntu VM. It watches a curated set of **13 publisher RSS feeds plus Google News**, organised as two editorial tracks — **Embedded Linux** and **Consumer & AI Tech** — picks the most important story of the day with Gemini, gathers primary sources, generates a NotebookLM video (long-form explainer + a 60-second vertical Short), adds a branded intro/outro, and publishes to YouTube.
 
-As of **November 2026**: **270+ videos published**, **399 automated tests**, **0 manual steps per day** in normal operation.
+As of **November 2026**: **270+ videos published**, **436 automated tests**, **0 manual steps per day** in normal operation.
 
 Live channel: [TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -36,7 +36,7 @@ As an embedded software engineer, I wanted a system that keeps me current with t
 | Published since Aug 2026 | **270+ videos** |
 | News sources | **13 publisher RSS feeds + Google News** |
 | Topic memory | **90 days** of deduplicated stories |
-| Automated tests | **399** (pytest, no network required) |
+| Automated tests | **436** (pytest, no network required) |
 | Manual steps per day | **0** in normal operation |
 
 ### How a run works
@@ -65,7 +65,7 @@ flowchart LR
 5. **Collect** — Gemini proposes 3–5 authoritative primary sources; every URL is checked for reachability. Google News redirects are resolved to the real article with Playwright.
 6. **Generate** — NotebookLM produces a long-form Explainer video and a 60-second vertical Short, using a per-track visual style prompt and simple A2-level English narration.
 7. **Post-produce** — the pipeline detects and trims NotebookLM's end card (audio silence + freeze detection), then concatenates the branded intro and outro while preserving audio.
-8. **Publish** — resumable upload via YouTube Data API v3, with a date gate, duplicate protection, and a `program: <slug>` marker in the description so videos stay attributable.
+8. **Publish** — resumable upload via YouTube Data API v3, with a date gate, duplicate protection, and a `program: <slug>` marker in the description so videos stay attributable. Best-effort post-upload hooks then file the video into the right topic playlists and leave a cross-link on Shorts pointing to the same day's full briefing.
 
 ### The AI layer
 
@@ -120,6 +120,7 @@ The free Gemini tier is **20 requests per day per project × model**, and every 
 - **Daily quota 429** — detected from `quotaId` containing `PerDay`; fail immediately instead of retrying into the same wall.
 - **Per-minute 429** — retry twice with 5s/10s backoff.
 - **5xx** — one retry only. If it still fails, switch to `gemini-3.1-flash-lite`, which has its own daily quota.
+- **Read timeout** — 180s (raised from 90s on 2026-12-20: normal responses already take 54–85s, and 90s timeouts burned a full day's quota); no in-round retry, left to the 15-minute catch-up.
 - **Fallback** — one attempt, no 5xx retry, and never for daily-quota, 4xx or connection errors.
 - **No floating aliases** — the model is pinned (`gemini-3.5-flash`), so the JSON contract cannot drift underneath the pipeline.
 
@@ -147,7 +148,7 @@ The project therefore validates prompt changes with **real candidate data**: mea
 | **Day boundary** | "Today" is the Sydney date everywhere — filenames, dedup, freshness, upload metadata. |
 | **Stale-title guard** | If `top1.json` and the video filename disagree on the date, the uploader uses a neutral filename title instead of attaching story A's headline to story B's video. |
 | **Notebook hygiene** | NotebookLM notebooks are deleted after a successful download; the daily sweep only removes old notebooks whose day completed successfully. |
-| **Secrets** | `.env` (0600) and all tokens are gitignored. Upload and read-only YouTube tokens are separate, both least-privilege. |
+| **Secrets** | `.env` (0600) and all tokens are gitignored. Upload, read-only, and playlist/comment (`youtube.force-ssl`) YouTube tokens are separate, all least-privilege; a broken manage token never blocks uploads. |
 
 ### Problems solved along the way
 
@@ -172,7 +173,7 @@ The project therefore validates prompt changes with **real candidate data**: mea
 | Upload | YouTube Data API v3 (resumable) |
 | Headless browser | Playwright |
 | Scheduling | cron (`Australia/Sydney`) + 15-minute catch-up |
-| Quality gates | pytest (399 tests) · ruff |
+| Quality gates | pytest (436 tests) · ruff |
 
 **Special thanks to [Teng Lin](https://github.com/teng-lin)** — built on [notebooklm-py](https://github.com/teng-lin/notebooklm-py) (MIT), an unofficial Python client for Google NotebookLM. Note: NotebookLM was rebranded to **Gemini Notebook** in July 2026; the library works unchanged.
 
@@ -193,7 +194,8 @@ Everything above the vendored library is original. The library itself is used as
 | 9 | Quota-aware LLM client — daily-quota detection, retry budget, model fallback | `_gemini.py` |
 | 10 | Idempotent scheduling — catch-up, per-track fail-fast, all-success marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | Analytics & recovery — channel stats, history backfill from YouTube | `channel_stats.py` · `backfill_history.py` |
-| 12 | 399 tests and bilingual documentation | `tests/` · `docs/` |
+| 12 | Playlists & Shorts funnel — auto-classify uploads into 6 topic playlists, cross-link Shorts to the full briefing | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
+| 13 | 436 tests and bilingual documentation | `tests/` · `docs/` |
 
 ### Repository layout
 
@@ -202,7 +204,7 @@ Everything above the vendored library is original. The library itself is used as
 └── pipeline/       # this project's pipeline (self-contained)
     ├── scripts/    # deep modules (_config / _gemini / _cli) + step scripts + cron
     ├── config/     # channels.json (tracks, feeds, visual styles)
-    ├── tests/      # 399 unit tests (pytest, contract-tested)
+    ├── tests/      # 436 unit tests (pytest, contract-tested)
     └── docs/       # auth guide · design decisions
 ```
 
@@ -253,7 +255,7 @@ cp pipeline/.env.example pipeline/.env   # fill in GEMINI_API_KEY (load_env read
 
 Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**的產片流水線，跑在一台只有命令列、沒有桌面也沒有瀏覽器的 Ubuntu VM 上。它監看一組精選的 **13 個 publisher RSS 與 Google News**，分成兩條編輯線——**嵌入式 Linux** 與 **消費科技／AI**——用 Gemini 選出當天最重要的一則新聞，收集主要來源，透過 NotebookLM 生成影片（長片 Explainer + 60 秒直式 Shorts），加上品牌片頭／片尾後自動上傳 YouTube。
 
-截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**399 個自動化測試**、正常運作下每天 **0 個人為步驟**。
+截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**436 個自動化測試**、正常運作下每天 **0 個人為步驟**。
 
 實際頻道：[TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -269,7 +271,7 @@ Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**
 | 2026 年 8 月起累計 | **270+ 支影片** |
 | 新聞來源 | **13 個 publisher RSS + Google News** |
 | 選題記憶 | **90 天**去重窗口 |
-| 自動化測試 | **399 個**（pytest，不需連網） |
+| 自動化測試 | **436 個**（pytest，不需連網） |
 | 每日人為步驟 | **0**（正常運作下） |
 
 ### 一次執行如何運作
@@ -298,7 +300,7 @@ flowchart LR
 5. **來源收集**——Gemini 建議 3–5 個權威主要來源，逐一驗證可達性；Google News 轉址用 Playwright 解析成真實文章網址。
 6. **生成**——NotebookLM 產出長片 Explainer 與 60 秒直式 Shorts，使用每條編輯線專屬的視覺風格 prompt 與 A2 基礎英文旁白。
 7. **後製**——以音訊靜音 + 畫面凍結偵測裁掉 NotebookLM 結束卡，再拼接品牌片頭／片尾並保留音訊。
-8. **上傳**——YouTube Data API v3 resumable 上傳，具備日期閘門、防重複，並在說明寫入 `program: <slug>` 標記以保留節目歸屬。
+8. **上傳**——YouTube Data API v3 resumable 上傳，具備日期閘門、防重複，並在說明寫入 `program: <slug>` 標記以保留節目歸屬。上傳後以 best-effort hooks 把影片歸進正確的主題播放清單，並在 Shorts 留下指向同日完整影片的交叉連結。
 
 ### AI 工程層
 
@@ -353,6 +355,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 - **每日配額 429**——從 `quotaId` 的 `PerDay` 判定，立刻失敗，不對同一道牆重試。
 - **每分鐘 429**——重試兩次，backoff 5s／10s。
 - **5xx**——只重試一次；仍失敗就切換到 `gemini-3.1-flash-lite`，它有自己的每日配額。
+- **讀取 timeout**——180 秒（2026-12-20 由 90 秒放寬：正常回應已需 54–85 秒，90 秒逾時會把當日配額燒光）；同輪不重試，交給 15 分鐘後的補跑。
 - **備援**——只打一次、不再重試 5xx；每日配額、4xx、連線錯誤不切換。
 - **不用浮動別名**——模型固定為 `gemini-3.5-flash`，避免 JSON 契約在背後漂移。
 
@@ -380,7 +383,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | **日期邊界** | 「今天」在檔名、去重、新鮮度、上傳 metadata 全部統一為雪梨日期。 |
 | **標題錯位防護** | `top1.json` 與影片檔名日期不一致時，上傳改用中性的檔名標題，不把 A 故事的標題掛到 B 影片上。 |
 | **Notebook 衛生** | 影片下載成功後自動刪除 NotebookLM 專案；每日掃描只清「當天全成功」的舊專案。 |
-| **機密** | `.env`（0600）與所有 token 都 gitignore；上傳與唯讀 YouTube token 分離，皆為最小權限。 |
+| **機密** | `.env`（0600）與所有 token 都 gitignore；上傳、唯讀、播放清單／留言（`youtube.force-ssl`）三份 YouTube token 分離，皆為最小權限；管理權杖壞掉不會阻擋上傳。 |
 
 ### 踩過的坑與解法
 
@@ -405,7 +408,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 上傳 | YouTube Data API v3（resumable） |
 | 無頭瀏覽器 | Playwright |
 | 排程 | cron（`Australia/Sydney`）+ 15 分鐘補跑 |
-| 品質門檻 | pytest（399 tests）· ruff |
+| 品質門檻 | pytest（436 tests）· ruff |
 
 **特別感謝 [Teng Lin](https://github.com/teng-lin)**——本專案建立在 [notebooklm-py](https://github.com/teng-lin/notebooklm-py)（MIT 授權）之上。附註：NotebookLM 已於 2026 年 7 月更名為 **Gemini Notebook**，函式庫照常運作。
 
@@ -426,7 +429,8 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 9 | 配額感知 LLM client——每日配額判定、重試預算、模型備援 | `_gemini.py` |
 | 10 | 冪等排程——補跑、逐編輯線 fail-fast、全成功 marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | 數據與復原——頻道數據快照、從 YouTube 反推歷史 | `channel_stats.py` · `backfill_history.py` |
-| 12 | 399 個測試與雙語文件 | `tests/` · `docs/` |
+| 12 | 播放清單與 Shorts 導流——自動把上傳影片分類到 6 個主題清單、Shorts 交叉連結到完整影片 | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
+| 13 | 436 個測試與雙語文件 | `tests/` · `docs/` |
 
 ### Repository 佈局
 
@@ -435,7 +439,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 └── pipeline/       # 本專案的 pipeline（自包含）
     ├── scripts/    # deep 模組（_config / _gemini / _cli）+ 步驟腳本 + cron
     ├── config/     # channels.json（編輯線、來源、視覺風格）
-    ├── tests/      # 399 個單元測試（pytest，契約測試）
+    ├── tests/      # 436 個單元測試（pytest，契約測試）
     └── docs/       # 認證指南 · 設計決策
 ```
 

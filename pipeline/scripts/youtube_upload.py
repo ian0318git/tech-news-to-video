@@ -44,6 +44,7 @@ from _common import (
     save_json,
     setup_logging,
 )
+from _playlists import classify, shorts_comment_text
 from _youtube import ensure_access_token
 
 logger = setup_logging("youtube_upload")
@@ -203,6 +204,127 @@ def apply_custom_title(custom_title: object, fallback: str, logger) -> str:
     return cleaned[:TITLE_MAX]
 
 
+def same_day_long(cdir: Path, file: Path) -> dict | None:
+    """同目錄同日的長片上傳記錄(Shorts 導流目標);沒有就回 None。
+
+    Shorts 與 tech 長片同目錄(shorts_channel=tech),檔名日期相同。
+    只認 status=done 且有 url 的記錄 — 上傳中的 session 不是連結。
+    """
+    date = file_date(file)
+    if not date:
+        return None
+    records = load_upload_records(cdir)
+    for name in (f"video_{date}.branded.mp4", f"video_{date}.mp4"):
+        rec = records.get(name)
+        if rec and rec.get("status") == "done" and rec.get("url"):
+            return rec
+    return None
+
+
+def shorts_briefing_line(cdir: Path, file: Path) -> str:
+    """Shorts 說明用的同日長片連結行;非 Shorts 或沒有同日長片就回空字串。"""
+    if not file.name.startswith("shorts_"):
+        return ""
+    long_rec = same_day_long(cdir, file)
+    if not long_rec:
+        return ""
+    return f"Full briefing: {long_rec['url']}"
+
+
+def post_upload_hooks(
+    records: dict, cdir: Path, file: Path, channel: dict, video_id: str, title: str
+) -> None:
+    """上傳完成後的 best-effort 動作:加入播放清單 + Shorts 導流留言。
+
+    任何失敗都只 WARN,絕不影響已完成的上傳(清單/留言是轉換優化,
+    不是上傳的必要條件)— 管理權杖問題也不例外(ensure_manage_token
+    fatal=False;SystemExit 也接住)。管理權杖不存在時直接跳過 — cron
+    環境不能啟動 device flow 等人授權(2026-08-14 卡 2 小時的教訓)。
+    PLAYLISTS=0 / SHORTS_COMMENT=0 可分別停用。
+    結果寫回上傳記錄,重跑時靠它冪等跳過;只重試缺的 action(部分清單
+    失敗、留言晚點才拿得到長片連結,下次 skip path 都會補)。
+    """
+    want_playlists = os.environ.get("PLAYLISTS", "1") != "0"
+    want_comment = (
+        file.name.startswith("shorts_")
+        and os.environ.get("SHORTS_COMMENT", "1") != "0"
+    )
+    if not want_playlists and not want_comment:
+        return
+    try:
+        from _youtube_manage import (
+            MANAGE_TOKEN_PATH,
+            add_to_playlist,
+            ensure_manage_token,
+            ensure_playlists,
+            playlist_video_ids,
+            post_comment,
+            verify_channel,
+        )
+
+        rec = records.get(file.name)
+        if not rec:
+            return
+        is_shorts = file.name.startswith("shorts_")
+        desired = (
+            classify(channel.get("slug"), title, is_shorts)
+            if want_playlists
+            else []
+        )
+        done_playlists = list(rec.get("playlists") or [])
+        missing = [key for key in desired if key not in done_playlists]
+        need_comment = want_comment and not rec.get("comment_id")
+        if not missing and not need_comment:
+            return
+        if not MANAGE_TOKEN_PATH.exists():
+            logger.warning(
+                "[WARN] 沒有管理權杖,跳過播放清單/留言"
+                "(先跑 scripts/youtube_manage_auth.py 授權)"
+            )
+            return
+        token = ensure_manage_token(logger, fatal=False)
+        if not token or not verify_channel(logger, token):
+            return
+
+        changed = False
+        if missing:
+            playlists = ensure_playlists(logger, token)
+            added = list(done_playlists)
+            for key in missing:
+                pid = playlists.get(key)
+                if not pid:
+                    continue
+                existing = playlist_video_ids(logger, token, pid)
+                if existing is None:
+                    continue  # 列舉失敗就不加,避免重複
+                added_ok = video_id in existing or add_to_playlist(
+                    logger, token, pid, video_id
+                )
+                if added_ok and key not in added:
+                    added.append(key)
+            if added != done_playlists:
+                rec["playlists"] = added
+                changed = True
+                logger.info(f"[INFO] 已加入播放清單: {', '.join(added)}")
+        if need_comment:
+            long_rec = same_day_long(cdir, file)
+            if long_rec:
+                cid = post_comment(
+                    logger,
+                    token,
+                    video_id,
+                    shorts_comment_text(long_rec.get("title", ""), long_rec["url"]),
+                )
+                if cid:
+                    rec["comment_id"] = cid
+                    changed = True
+                    logger.info("[INFO] Shorts 導流留言已發(置頂需 Studio 手動)")
+        if changed:
+            save_upload_records(records, cdir)
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 — best-effort,絕不拖垮上傳
+        logger.warning(f"[WARN] 播放清單/留言 hooks 失敗(忽略): {exc}")
+
+
 DEFAULT_TAGS = {
     "embedded": ["embedded linux", "linux kernel", "firmware", "tech news"],
     "tech": ["tech news", "ai", "technology"],
@@ -310,9 +432,13 @@ def build_metadata(cdir: Path, channel: dict, file: Path) -> tuple[str, str, lis
     slug = channel.get("slug", "")
     if top1 is None:
         default_tags = normalize_tags(DEFAULT_TAGS.get(slug, ["tech news"]))
+        fallback_head = "Generated by tech-news-to-video pipeline."
+        link = shorts_briefing_line(cdir, file)
+        if link:
+            fallback_head += f"\n{link}"
         return (
             filename_title(prefix, file),
-            build_description("Generated by tech-news-to-video pipeline.", slug),
+            build_description(fallback_head, slug),
             default_tags or ["tech news"],
         )
 
@@ -342,12 +468,17 @@ def build_metadata(cdir: Path, channel: dict, file: Path) -> tuple[str, str, lis
     # head 傳空字串 = 不加頻道前綴(2026-10-08 使用者指示)。空 head 若照舊拼
     # f"{head} - {tail}" 會留下前導 " - ",所以 build_title 內部會跳過分隔符。
     title = build_title("", top1.get(field), fallback, logger, viral_short)
-    head_text = "\n".join(
-        [
-            str(news.get("headline", "") or news.get("summary", "")),
-            f"來源: {news.get('source', '')}  {news.get('url', '')}",
-        ]
-    )
+    head_lines = [
+        str(news.get("headline", "") or news.get("summary", "")),
+        f"來源: {news.get('source', '')}  {news.get('url', '')}",
+    ]
+    # Shorts 導流:說明附同日長片連結。Shorts 播放器裡連結不可點,
+    # 但一般觀看頁/搜尋可點;真正可點的 related video 沒有 API,
+    # 只能 Studio 手動設。cron 順序是長片先上傳、Shorts 後上傳,
+    # 所以此時同日長片的記錄通常已存在;不存在就不加,不猜連結。
+    link = shorts_briefing_line(cdir, file)
+    if link:
+        head_lines.append(link)
     tags = normalize_tags(top1.get("tags"))
     if not tags:
         # 舊格式沒有 tags、全是無效值,或 Gemini 回成非 list → 退回頻道預設;
@@ -355,7 +486,7 @@ def build_metadata(cdir: Path, channel: dict, file: Path) -> tuple[str, str, lis
         tags = normalize_tags(DEFAULT_TAGS.get(slug, ["tech news"])) or ["tech news"]
     return (
         title,
-        build_description(head_text, slug, top1.get("hashtags")),
+        build_description("\n".join(head_lines), slug, top1.get("hashtags")),
         tags,
     )
 
@@ -514,6 +645,10 @@ def main() -> None:
     records = load_upload_records(cdir)
     rec = records.get(file.name)
     if rec and rec.get("status") != "uploading" and not force:
+        if rec.get("video_id"):
+            post_upload_hooks(
+                records, cdir, file, channel, rec["video_id"], rec.get("title", "")
+            )
         logger.info(
             f"[INFO] {file.name} 已上傳過,跳過(用 --force 強制重傳): {rec.get('url', rec.get('video_id'))}"
         )
@@ -541,6 +676,7 @@ def main() -> None:
         if action == "done":
             video_id = _video_id_from(status_resp)
             record_done(records, cdir, file, video_id, title, privacy)
+            post_upload_hooks(records, cdir, file, channel, video_id, title)
             logger.info(
                 f"[PASS] 上次其實已上傳完成(回應遺失),補記: https://youtu.be/{video_id}"
             )
@@ -558,6 +694,7 @@ def main() -> None:
                     )
                 video_id = _video_id_from(final)
                 record_done(records, cdir, file, video_id, title, privacy)
+                post_upload_hooks(records, cdir, file, channel, video_id, title)
                 logger.info(
                     f"[PASS] 上傳完成(續傳收尾): https://youtu.be/{video_id} (privacy={privacy})"
                 )
@@ -591,6 +728,7 @@ def main() -> None:
             json.dumps(result, ensure_ascii=False)[:1000],
         )
     record_done(records, cdir, file, video_id, title, privacy)
+    post_upload_hooks(records, cdir, file, channel, video_id, title)
     logger.info(f"[PASS] 上傳完成: https://youtu.be/{video_id} (privacy={privacy})")
 
 

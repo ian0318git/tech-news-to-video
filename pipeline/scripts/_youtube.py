@@ -116,21 +116,32 @@ def _save_token(token: dict, path: Path = TOKEN_PATH) -> None:
     os.replace(tmp, path)
 
 
-def ensure_token(logger, token_path: Path, scope: str, auth_script: str) -> str:
+def ensure_token(
+    logger, token_path: Path, scope: str, auth_script: str, fatal: bool = True
+) -> str | None:
     """通用權杖管理: 讀取快取 → 過期則 refresh → 不存在則走 device flow。
 
     抽成通用形式是為了讓唯讀權杖(見 _youtube_read.py)共用同一套
     refresh 重試 / 快速失敗 / 原子寫入行為,不必複製一份邏輯。
+
+    fatal=False: 任何權杖問題只 WARN 並回 None、不 sys.exit — 給 best-effort
+    的 hooks 用(管理權杖壞掉不能拖垮已成功的上傳);預設 True 維持原契約。
     """
+
+    def _abort(message: str, details: str = "") -> None:
+        if fatal:
+            fail(logger, message, details)
+        logger.warning(f"[WARN] {message}" + (f" — {details}" if details else ""))
+
     if not token_path.exists():
         # 非互動環境(cron)沒有「人」能開瀏覽器 — 直接快速失敗,不啟動 device flow
         # 空等(2026-08-14 實測: cron 下啟動後卡 2 小時直到 expired_token,整日癱瘓)。
         if not sys.stdin.isatty():
-            fail(
-                logger,
+            _abort(
                 f"沒有有效的 {token_path.name},且目前不是互動式終端(cron 環境)",
                 f"請在互動式終端執行 python scripts/{auth_script} 完成授權後重跑",
             )
+            return None
         client = load_client_secret(logger)
         token = device_auth(logger, client, scope=scope)
         _save_token(token, token_path)
@@ -140,19 +151,19 @@ def ensure_token(logger, token_path: Path, scope: str, auth_script: str) -> str:
     try:
         token = json.loads(token_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        fail(
-            logger,
+        _abort(
             f"{token_path} 內容損壞(不是 JSON)",
             f"刪除該檔後重跑 python scripts/{auth_script} 即可重新授權(device flow)",
         )
+        return None
     if token.get("expires_at", 0) > time.time():
         return token["access_token"]
     if not token.get("refresh_token"):
-        fail(
-            logger,
+        _abort(
             "token 檔缺少 refresh_token(檔案可能損壞)",
             f"請刪除 {token_path} 後重跑 python scripts/{auth_script}",
         )
+        return None
 
     # refresh: 暫時性錯誤(429/5xx)重試並保留 token;認證錯誤(400 級)才清除
     logger.info("[INFO] access token 過期,自動 refresh ...")
@@ -177,18 +188,18 @@ def ensure_token(logger, token_path: Path, scope: str, auth_script: str) -> str:
             time.sleep(5)
             continue
         token_path.unlink(missing_ok=True)
-        fail(
-            logger,
+        _abort(
             f"refresh 失敗 (HTTP {resp.status_code}) — 已清除 token,請重跑 {auth_script}",
             resp.text[:500]
             + "\n(若為測試模式 OAuth app,refresh token 約 7 天到期,屬預期現象;重新授權即可)",
         )
+        return None
     else:
-        fail(
-            logger,
+        _abort(
             f"refresh 暫時失敗 (HTTP {resp.status_code}) — token 已保留,稍後重試",
             resp.text[:500],
         )
+        return None
     new = resp.json()
     token.update(
         {
@@ -203,4 +214,7 @@ def ensure_token(logger, token_path: Path, scope: str, auth_script: str) -> str:
 
 def ensure_access_token(logger) -> str:
     """回傳有效的上傳用 access token(必要時自動 refresh / 首次授權)。"""
-    return ensure_token(logger, TOKEN_PATH, SCOPE, "youtube_auth.py")
+    token = ensure_token(logger, TOKEN_PATH, SCOPE, "youtube_auth.py")
+    if token is None:  # pragma: no cover - fatal=True 時 ensure_token 直接 fail
+        fail(logger, "無法取得上傳用 access token")
+    return token

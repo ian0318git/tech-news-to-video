@@ -688,3 +688,75 @@ def test_decide_fail_on_unknown_status():
     """無法判定的狀態 → fail,不冒重複上傳的險。"""
     assert decide_resume(500, None, 100) == ("fail", None)
     assert decide_resume(403, "bytes=0-10", 100) == ("fail", None)
+
+
+# --- Shorts 導流:說明附同日長片連結 ---------------------------------------
+
+
+def _seed_long_record(cdir, name="video_2026-12-20.branded.mp4"):
+    youtube_upload.save_upload_records(
+        {
+            name: {
+                "video_id": "LONGVID",
+                "url": "https://youtu.be/LONGVID",
+                "title": "Long Briefing",
+                "status": "done",
+            }
+        },
+        cdir,
+    )
+
+
+def test_build_metadata_shorts_description_gets_same_day_long_link(tmp_path):
+    """Shorts 說明加長片連結、保留 hashtags,且 program: 標記仍在最後一行。"""
+    _write_top1(
+        tmp_path,
+        {
+            "date": "2026-12-20",
+            "video_title": "Long Title",
+            "shorts_title": "Short Title",
+            "hashtags": ["#AI", "#Anthropic"],
+            "news": {"title": "n", "url": "https://x", "source": "S"},
+        },
+    )
+    _seed_long_record(tmp_path)
+    _, description, _ = build_metadata(
+        tmp_path,
+        {"title_prefix": "P", "slug": "tech"},
+        tmp_path / "shorts_2026-12-20.mp4",
+    )
+    assert "Full briefing: https://youtu.be/LONGVID" in description
+    assert "#AI #Anthropic" in description
+    assert description.splitlines()[-1] == "program: tech"
+
+
+def test_build_metadata_long_video_description_has_no_shorts_link(tmp_path):
+    _write_top1(
+        tmp_path,
+        {
+            "date": "2026-12-20",
+            "video_title": "Long Title",
+            "news": {"title": "n", "url": "https://x", "source": "S"},
+        },
+    )
+    _seed_long_record(tmp_path)
+    _, description, _ = build_metadata(
+        tmp_path,
+        {"title_prefix": "P", "slug": "embedded"},
+        tmp_path / "video_2026-12-20.branded.mp4",
+    )
+    assert "Full briefing:" not in description
+    assert description.splitlines()[-1] == "program: embedded"
+
+
+def test_build_metadata_shorts_fallback_description_gets_long_link(tmp_path):
+    """沒有 top1.json 的降級路徑也要帶連結(Shorts 只有檔名標題時)。"""
+    _seed_long_record(tmp_path)
+    _, description, tags = build_metadata(
+        tmp_path,
+        {"title_prefix": "TechSnack Daily", "slug": "tech"},
+        tmp_path / "shorts_2026-12-20.mp4",
+    )
+    assert "Full briefing: https://youtu.be/LONGVID" in description
+    assert description.splitlines()[-1] == "program: tech"
+    assert tags == ["tech news", "ai", "technology"]

@@ -137,6 +137,69 @@ def test_refresh_server_error_keeps_token(tmp_path, monkeypatch):
     assert path.exists(), "暫時性錯誤不應清除權杖"
 
 
+# --- fatal=False:上傳後 best-effort hooks 不得因權杖問題讓上傳失敗 ----------
+
+
+def test_nonfatal_missing_token_returns_none_without_device_flow(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr("sys.stdin", io.StringIO())  # isatty() -> False
+    started = []
+    monkeypatch.setattr("_youtube.device_auth", lambda *a, **k: started.append(1))
+
+    assert (
+        ensure_token(
+            _logger(), tmp_path / "absent.json", SCOPE, AUTH_SCRIPT, fatal=False
+        )
+        is None
+    )
+    assert not started, "非互動環境不應啟動 device flow"
+
+
+def test_nonfatal_corrupt_and_missing_refresh_return_none(tmp_path):
+    corrupt = tmp_path / "corrupt.json"
+    corrupt.write_text("not json at all", encoding="utf-8")
+    assert ensure_token(_logger(), corrupt, SCOPE, AUTH_SCRIPT, fatal=False) is None
+
+    no_refresh = tmp_path / "no_refresh.json"
+    no_refresh.write_text(
+        json.dumps({"access_token": "AT", "expires_at": time.time() - 10}),
+        encoding="utf-8",
+    )
+    assert (
+        ensure_token(_logger(), no_refresh, SCOPE, AUTH_SCRIPT, fatal=False) is None
+    )
+
+
+def test_nonfatal_refresh_auth_error_clears_token_returns_none(
+    tmp_path, monkeypatch
+):
+    path = _expired_token_file(tmp_path / "t.json")
+
+    class _Resp:
+        status_code = 400
+        text = "invalid_grant"
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
+    assert ensure_token(_logger(), path, SCOPE, AUTH_SCRIPT, fatal=False) is None
+    assert not path.exists(), "400 級錯誤應清除死權杖"
+
+
+def test_nonfatal_refresh_server_error_keeps_token_returns_none(
+    tmp_path, monkeypatch
+):
+    path = _expired_token_file(tmp_path / "t.json")
+
+    class _Resp:
+        status_code = 503
+        text = "backend error"
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    assert ensure_token(_logger(), path, SCOPE, AUTH_SCRIPT, fatal=False) is None
+    assert path.exists(), "暫時性錯誤不應清除權杖"
+
+
 # --- 唯讀權杖的隔離與最小權限 ----------------------------------------------
 
 

@@ -12,7 +12,7 @@ import logging
 
 import httpx
 import pytest
-from _gemini import daily_quota_hit, gemini_json
+from _gemini import GEMINI_REQUEST_TIMEOUT, daily_quota_hit, gemini_json
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent"
 
@@ -233,6 +233,23 @@ def _capture_by_model(monkeypatch, replies, *, fallback_env=None):
     monkeypatch.setattr(httpx, "post", fake_post)
     monkeypatch.setattr("_gemini.time.sleep", lambda s: sleeps.append(s))
     return calls, sleeps
+
+
+def test_gemini_json_uses_extended_read_timeout(monkeypatch):
+    """90s 在 2026-12-18/19 實測讓整天缺片(正常回應 54–85s、新 prompt 79.1s),
+    放寬到 180s;timeout 必須真的傳進 httpx.post,不能只改常數沒接上。
+    """
+    seen: list[float] = []
+
+    def fake_post(*args, **kwargs):
+        seen.append(kwargs.get("timeout"))
+        return ok_json()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert gemini_json("hi", logging.getLogger("t"), fallback_model="") == {"ok": True}
+    assert seen == [GEMINI_REQUEST_TIMEOUT]
+    assert GEMINI_REQUEST_TIMEOUT >= 180.0
 
 
 def test_gemini_json_returns_primary_result_without_fallback(monkeypatch):

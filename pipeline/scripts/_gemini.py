@@ -15,6 +15,12 @@ GEMINI_API_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
 
+# 2026-12-20:成功回應實測 54–85s(新標題 prompt 79.1s),但 2026-12-18/19 的 08:00
+# 起多輪都卡在 90s read timeout;Dec 19 的 timeout/503 重試還把 20 次/日配額
+# 在 10:30 前燒光,整天缺片。90s 對「正常就 ~80s」沒有餘裕 → 放寬到 180s。
+# timeout 不在本輪重試(timeout 請求可能已計入配額),仍失敗交 15 分鐘後 catch-up。
+GEMINI_REQUEST_TIMEOUT = 180.0
+
 # 判定「每日配額」用的字樣(比對 quotaId + quotaMetric,不分大小寫)
 DAILY_QUOTA_MARKERS = ("perday", "per_day", "per-day")
 
@@ -120,7 +126,7 @@ def _call_model(
                         "temperature": temperature,
                     },
                 },
-                timeout=90.0,
+                timeout=GEMINI_REQUEST_TIMEOUT,
             )
             resp.raise_for_status()
             return resp
