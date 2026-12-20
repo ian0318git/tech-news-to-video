@@ -608,3 +608,32 @@ def test_api_returns_none_on_non_json_and_connection_error(monkeypatch):
 
     monkeypatch.setattr(ym.httpx, "request", boom)
     assert ym._api(_logger(), "GET", "channels", "TOK") is None
+
+def test_authorize_manage_token_saves_token_to_manage_path(monkeypatch, tmp_path):
+    monkeypatch.setattr(ym, "MANAGE_TOKEN_PATH", tmp_path / "manage.json")
+    monkeypatch.setattr(
+        ym, "DESKTOP_CLIENT_SECRET_PATH", tmp_path / "desktop.json"
+    )
+    calls = {}
+
+    def fake_load(logger, path):
+        calls["secret_path"] = path
+        return {"client_id": "ci", "client_secret": "cs"}
+
+    def fake_loopback(logger, client, scope):
+        calls["client"] = client
+        calls["scope"] = scope
+        return {
+            "access_token": "AT",
+            "refresh_token": "RT",
+            "expires_at": 1234567890,
+        }
+
+    monkeypatch.setattr(ym, "load_client_secret", fake_load)
+    monkeypatch.setattr(ym, "loopback_auth", fake_loopback)
+    assert ym.authorize_manage_token(_logger()) == "AT"
+    assert calls["secret_path"] == tmp_path / "desktop.json"
+    assert calls["scope"] == ym.MANAGE_SCOPE
+    saved = json.loads((tmp_path / "manage.json").read_text(encoding="utf-8"))
+    assert saved["refresh_token"] == "RT"
+    assert (tmp_path / "manage.json").stat().st_mode & 0o777 == 0o600

@@ -7,7 +7,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Status](https://img.shields.io/badge/status-live%20%E2%80%94%203%20videos%2Fday-green)
-![Tests](https://img.shields.io/badge/tests-436%20passing-green)
+![Tests](https://img.shields.io/badge/tests-447%20passing-green)
 ![AI](https://img.shields.io/badge/AI-Gemini%203.5%20Flash-8E75B2)
 
 **[English](#english) | [繁體中文](#zh-tw)**
@@ -20,7 +20,7 @@ Built on [**notebooklm-py**](https://github.com/teng-lin/notebooklm-py) — the 
 
 Tech News to Video is a production pipeline that runs every morning at **08:00 Australia/Sydney** on a headless Ubuntu VM. It watches a curated set of **13 publisher RSS feeds plus Google News**, organised as two editorial tracks — **Embedded Linux** and **Consumer & AI Tech** — picks the most important story of the day with Gemini, gathers primary sources, generates a NotebookLM video (long-form explainer + a 60-second vertical Short), adds a branded intro/outro, and publishes to YouTube.
 
-As of **November 2026**: **270+ videos published**, **436 automated tests**, **0 manual steps per day** in normal operation.
+As of **November 2026**: **270+ videos published**, **447 automated tests**, **0 manual steps per day** in normal operation.
 
 Live channel: [TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -36,7 +36,7 @@ As an embedded software engineer, I wanted a system that keeps me current with t
 | Published since Aug 2026 | **270+ videos** |
 | News sources | **13 publisher RSS feeds + Google News** |
 | Topic memory | **90 days** of deduplicated stories |
-| Automated tests | **436** (pytest, no network required) |
+| Automated tests | **447** (pytest, no network required) |
 | Manual steps per day | **0** in normal operation |
 
 ### How a run works
@@ -173,7 +173,7 @@ The project therefore validates prompt changes with **real candidate data**: mea
 | Upload | YouTube Data API v3 (resumable) |
 | Headless browser | Playwright |
 | Scheduling | cron (`Australia/Sydney`) + 15-minute catch-up |
-| Quality gates | pytest (436 tests) · ruff |
+| Quality gates | pytest (447 tests) · ruff |
 
 **Special thanks to [Teng Lin](https://github.com/teng-lin)** — built on [notebooklm-py](https://github.com/teng-lin/notebooklm-py) (MIT), an unofficial Python client for Google NotebookLM. Note: NotebookLM was rebranded to **Gemini Notebook** in July 2026; the library works unchanged.
 
@@ -195,7 +195,7 @@ Everything above the vendored library is original. The library itself is used as
 | 10 | Idempotent scheduling — catch-up, per-track fail-fast, all-success marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | Analytics & recovery — channel stats, history backfill from YouTube | `channel_stats.py` · `backfill_history.py` |
 | 12 | Playlists & Shorts funnel — auto-classify uploads into 6 topic playlists, cross-link Shorts to the full briefing | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
-| 13 | 436 tests and bilingual documentation | `tests/` · `docs/` |
+| 13 | 447 tests and bilingual documentation | `tests/` · `docs/` |
 
 ### Repository layout
 
@@ -204,7 +204,7 @@ Everything above the vendored library is original. The library itself is used as
 └── pipeline/       # this project's pipeline (self-contained)
     ├── scripts/    # deep modules (_config / _gemini / _cli) + step scripts + cron
     ├── config/     # channels.json (tracks, feeds, visual styles)
-    ├── tests/      # 436 unit tests (pytest, contract-tested)
+    ├── tests/      # 447 unit tests (pytest, contract-tested)
     └── docs/       # auth guide · design decisions
 ```
 
@@ -255,7 +255,7 @@ cp pipeline/.env.example pipeline/.env   # fill in GEMINI_API_KEY (load_env read
 
 Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**的產片流水線，跑在一台只有命令列、沒有桌面也沒有瀏覽器的 Ubuntu VM 上。它監看一組精選的 **13 個 publisher RSS 與 Google News**，分成兩條編輯線——**嵌入式 Linux** 與 **消費科技／AI**——用 Gemini 選出當天最重要的一則新聞，收集主要來源，透過 NotebookLM 生成影片（長片 Explainer + 60 秒直式 Shorts），加上品牌片頭／片尾後自動上傳 YouTube。
 
-截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**436 個自動化測試**、正常運作下每天 **0 個人為步驟**。
+截至 **2026 年 11 月**：已發佈 **270+ 支影片**、**447 個自動化測試**、正常運作下每天 **0 個人為步驟**。
 
 實際頻道：[TechSnack Daily](https://www.youtube.com/@techsnack-daily)
 
@@ -271,7 +271,7 @@ Tech News to Video 是一條**每天 08:00（澳洲雪梨時間）自動運行**
 | 2026 年 8 月起累計 | **270+ 支影片** |
 | 新聞來源 | **13 個 publisher RSS + Google News** |
 | 選題記憶 | **90 天**去重窗口 |
-| 自動化測試 | **436 個**（pytest，不需連網） |
+| 自動化測試 | **447 個**（pytest，不需連網） |
 | 每日人為步驟 | **0**（正常運作下） |
 
 ### 一次執行如何運作
@@ -408,7 +408,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 上傳 | YouTube Data API v3（resumable） |
 | 無頭瀏覽器 | Playwright |
 | 排程 | cron（`Australia/Sydney`）+ 15 分鐘補跑 |
-| 品質門檻 | pytest（436 tests）· ruff |
+| 品質門檻 | pytest（447 tests）· ruff |
 
 **特別感謝 [Teng Lin](https://github.com/teng-lin)**——本專案建立在 [notebooklm-py](https://github.com/teng-lin/notebooklm-py)（MIT 授權）之上。附註：NotebookLM 已於 2026 年 7 月更名為 **Gemini Notebook**，函式庫照常運作。
 
@@ -430,7 +430,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 | 10 | 冪等排程——補跑、逐編輯線 fail-fast、全成功 marker | `run_daily_cron.sh` · `run_daily.py` |
 | 11 | 數據與復原——頻道數據快照、從 YouTube 反推歷史 | `channel_stats.py` · `backfill_history.py` |
 | 12 | 播放清單與 Shorts 導流——自動把上傳影片分類到 6 個主題清單、Shorts 交叉連結到完整影片 | `_playlists.py` · `_youtube_manage.py` · `youtube_upload.py` |
-| 13 | 436 個測試與雙語文件 | `tests/` · `docs/` |
+| 13 | 447 個測試與雙語文件 | `tests/` · `docs/` |
 
 ### Repository 佈局
 
@@ -439,7 +439,7 @@ Gemini 免費層是**每專案 × 每模型、每天 20 次請求**，而且**�
 └── pipeline/       # 本專案的 pipeline（自包含）
     ├── scripts/    # deep 模組（_config / _gemini / _cli）+ 步驟腳本 + cron
     ├── config/     # channels.json（編輯線、來源、視覺風格）
-    ├── tests/      # 436 個單元測試（pytest，契約測試）
+    ├── tests/      # 447 個單元測試（pytest，契約測試）
     └── docs/       # 認證指南 · 設計決策
 ```
 

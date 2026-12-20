@@ -10,10 +10,19 @@ import io
 import json
 import logging
 import time
+import urllib.parse
 
 import httpx
 import pytest
-from _youtube import TOKEN_PATH, ensure_token
+from _youtube import (
+    LOOPBACK_REDIRECT_URI,
+    TOKEN_PATH,
+    build_loopback_auth_url,
+    ensure_token,
+    load_client_secret,
+    loopback_auth,
+    parse_loopback_code,
+)
 from _youtube_read import READ_SCOPE, READ_TOKEN_PATH
 from channel_stats import compute_summary
 
@@ -198,6 +207,164 @@ def test_nonfatal_refresh_server_error_keeps_token_returns_none(
     monkeypatch.setattr("time.sleep", lambda _s: None)
     assert ensure_token(_logger(), path, SCOPE, AUTH_SCRIPT, fatal=False) is None
     assert path.exists(), "暫時性錯誤不應清除權杖"
+
+
+# --- Desktop app loopback flow(force-ssl 不支援 device flow) ----------------
+
+
+def test_build_loopback_auth_url_has_pkce_and_scope():
+    url = build_loopback_auth_url("cid", "scope-x", "chal", "st")
+    parsed = urllib.parse.urlparse(url)
+    q = urllib.parse.parse_qs(parsed.query)
+    assert parsed.netloc == "accounts.google.com"
+    assert q["client_id"] == ["cid"]
+    assert q["scope"] == ["scope-x"]
+    assert q["response_type"] == ["code"]
+    assert q["redirect_uri"] == [LOOPBACK_REDIRECT_URI]
+    assert q["access_type"] == ["offline"]
+    assert q["prompt"] == ["consent"]
+    assert q["code_challenge"] == ["chal"]
+    assert q["code_challenge_method"] == ["S256"]
+    assert q["state"] == ["st"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        f"{LOOPBACK_REDIRECT_URI}/?state=st&code=abc%2F123&scope=x",
+        "http://127.0.0.1:8765/?code=abc%2F123&state=st",
+    ],
+)
+def test_parse_loopback_code_from_url(raw):
+    assert parse_loopback_code(raw, "st") == "abc/123"
+
+
+def test_parse_loopback_code_raw_value():
+    assert parse_loopback_code("  abc/123 \n", "st") == "abc/123"
+
+
+def test_parse_loopback_code_rejects_bad_inputs():
+    with pytest.raises(ValueError):
+        parse_loopback_code("", "st")
+    with pytest.raises(ValueError, match="授權被拒"):
+        parse_loopback_code(
+            f"{LOOPBACK_REDIRECT_URI}/?error=access_denied"
+            "&error_description=nope&state=st",
+            "st",
+        )
+    with pytest.raises(ValueError, match="state"):
+        parse_loopback_code(f"{LOOPBACK_REDIRECT_URI}/?code=x&state=other", "st")
+    with pytest.raises(ValueError, match="state"):
+        parse_loopback_code(f"{LOOPBACK_REDIRECT_URI}/?code=x", "st")
+    with pytest.raises(ValueError, match="code"):
+        parse_loopback_code(f"{LOOPBACK_REDIRECT_URI}/?state=st", "st")
+    with pytest.raises(ValueError):
+        parse_loopback_code("two words", "st")
+
+
+def _patch_pkce(monkeypatch):
+    values = iter(["verifier-abc", "state-xyz"])
+    monkeypatch.setattr(
+        "_youtube.secrets.token_urlsafe", lambda _n: next(values)
+    )
+
+
+def test_loopback_auth_exchanges_code_and_returns_token(monkeypatch):
+    _patch_pkce(monkeypatch)
+    monkeypatch.setattr(
+        "sys.stdin",
+        io.StringIO(f"{LOOPBACK_REDIRECT_URI}/?code=abc%2Fdef&state=state-xyz\n"),
+    )
+    captured = {}
+
+    class _Resp:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {
+                "access_token": "AT",
+                "expires_in": 3600,
+                "refresh_token": "RT",
+            }
+
+    def fake_post(url, data=None, **kwargs):
+        captured["url"] = url
+        captured["data"] = data
+        return _Resp()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    token = loopback_auth(
+        _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
+    )
+    assert token["access_token"] == "AT"
+    assert token["refresh_token"] == "RT"
+    assert token["client_id"] == "ci"
+    assert token["client_secret"] == "cs"
+    assert token["expires_at"] > time.time()
+    assert captured["url"].endswith("/token")
+    data = captured["data"]
+    assert data["grant_type"] == "authorization_code"
+    assert data["code"] == "abc/def"
+    assert data["code_verifier"] == "verifier-abc"
+    assert data["redirect_uri"] == LOOPBACK_REDIRECT_URI
+    assert data["client_id"] == "ci"
+    assert data["client_secret"] == "cs"
+
+
+def test_loopback_auth_missing_refresh_token_fails(monkeypatch):
+    _patch_pkce(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO("abc\n"))
+
+    class _Resp:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"access_token": "AT", "expires_in": 3600}
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
+    with pytest.raises(SystemExit):
+        loopback_auth(
+            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
+        )
+
+
+def test_loopback_auth_http_error_fails(monkeypatch):
+    _patch_pkce(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO("abc\n"))
+
+    class _Resp:
+        status_code = 400
+        text = "invalid_grant"
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _Resp())
+    with pytest.raises(SystemExit):
+        loopback_auth(
+            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
+        )
+
+
+def test_loopback_auth_empty_stdin_fails(monkeypatch):
+    _patch_pkce(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    with pytest.raises(SystemExit):
+        loopback_auth(
+            _logger(), {"client_id": "ci", "client_secret": "cs"}, "scope-x"
+        )
+
+
+def test_load_client_secret_custom_path_and_chmod(tmp_path):
+    path = tmp_path / "desktop.json"
+    path.write_text(
+        json.dumps({"installed": {"client_id": "ci", "client_secret": "cs"}}),
+        encoding="utf-8",
+    )
+    assert load_client_secret(_logger(), path) == {
+        "client_id": "ci",
+        "client_secret": "cs",
+    }
+    assert path.stat().st_mode & 0o777 == 0o600
 
 
 # --- 唯讀權杖的隔離與最小權限 ----------------------------------------------

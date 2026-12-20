@@ -24,7 +24,7 @@
 
 ## 測試
 
-- `pytest`(436 tests:facade / CLI contract / orchestrator / rank_news 去重 / 標題規則與組合(含備援短標題、去前綴)/ tags/hashtags 清洗 / 上傳 metadata 與說明的節目標記 / backfill_history 的影片歸屬 / Gemini 配額判準與 180s timeout / 播放清單分類與 hooks 冪等/重試/安全閘 / 非致命權杖 / 補跑冪等)
+- `pytest`(447 tests:facade / CLI contract / orchestrator / rank_news 去重 / 標題規則與組合(含備援短標題、去前綴)/ tags/hashtags 清洗 / 上傳 metadata 與說明的節目標記 / backfill_history 的影片歸屬 / Gemini 配額判準與 180s timeout / 播放清單分類與 hooks 冪等/重試/安全閘 / 非致命權杖 / 補跑冪等)
 - `ruff check .`
 
 ## 安全(不可違反)
@@ -45,4 +45,4 @@
 - 內容標題**不加頻道前綴**(`build_metadata` 傳空 head);`filename_title()` 的降級路徑**仍保留前綴** — 那條路徑沒有內容可前置,前綴是唯一認得出頻道的資訊。拔前綴時別把兩者一起拔
 - 影片說明**必須帶 `program: <slug>` 標記**(`build_description` 寫、`backfill_history.parse_program_marker` 讀):兩個節目共用同一個 YouTube 頻道的上傳清單(實測 187 支混在一起),標題去前綴後這是「這支影片屬於哪個節目」的唯一線索。三個易錯點:①說明的截斷只能砍可變前段 —— 整串 `[:4900]` 會把尾端標記一起裁掉且**不會報錯**,只會讓幾個月後的歷史重建「補 0 筆」安靜漏掉 ②解析取**最後一個**匹配(管線的標記永遠是最後一行;取最左會讓摘要裡自成一行的 `program: X` 蓋過真值)③產生端與解析端共用 `_PROGRAM_SLUG_RE`,寫不回來的 slug 回空字串 + 警告(改 `channels.json` 的 slug 時注意,`test_every_configured_channel_slug_round_trips` 會先紅)
 - `.env` 內路徑必須絕對(cron cwd 下相對路徑失效)
-- **播放清單／Shorts 導流(2026-12-20)**:第三份 YouTube 權杖 `output/youtube_manage_token.json`(scope `youtube.force-ssl`,由 `youtube_manage_auth.py` 授權,需在 VPS 互動終端執行並選 TechSnack Daily;與上傳/唯讀權杖分離)。hooks 是 best-effort:管理權杖缺失/失效只 WARN 不影響上傳(`_youtube.ensure_token(fatal=False)`、`except (Exception, SystemExit)`);結果寫回 `youtube_uploads.json` 的 `playlists`/`comment_id`,重跑只補缺的動作。`PLAYLISTS=0`、`SHORTS_COMMENT=0` 可各自停用。**品牌帳號**實測 `channels.list(mine=true)` 回空 → 需在 `.env` 明設 `YOUTUBE_MANAGE_BRAND_FALLBACK=1` 才改用 `forHandle`/`channelId`,且建立清單後驗證 `snippet.channelId`,不符立刻刪除。回填 `backfill_playlists.py` 預設乾跑、`--write --limit 70`(50 units/次);**只在當日 08:45 後、19:00 AEDT 前跑**(配額太平洋午夜重置,19:00 後跑會吃隔日上傳額度),片長未知的影片跳過不猜
+- **播放清單／Shorts 導流(2026-12-20)**:第三份 YouTube 權杖 `output/youtube_manage_token.json`(scope `youtube.force-ssl`,由 `youtube_manage_auth.py` 授權,需在 VPS 互動終端執行並選 TechSnack Daily;與上傳/唯讀權杖分離)。device flow 實測不接受 `youtube.force-ssl`,TV client 也拒絕 localhost redirect → 管理權杖改走 Desktop app OAuth client(`output/client_secret_desktop.json`,Desktop app 類型)的 authorization code + PKCE loopback:執行後印出授權網址,瀏覽器跳轉 127.0.0.1 後把完整網址貼回終端。hooks 是 best-effort:管理權杖缺失/失效只 WARN 不影響上傳(`_youtube.ensure_token(fatal=False)`、`except (Exception, SystemExit)`);結果寫回 `youtube_uploads.json` 的 `playlists`/`comment_id`,重跑只補缺的動作。`PLAYLISTS=0`、`SHORTS_COMMENT=0` 可各自停用。**品牌帳號**實測 `channels.list(mine=true)` 回空 → 需在 `.env` 明設 `YOUTUBE_MANAGE_BRAND_FALLBACK=1` 才改用 `forHandle`/`channelId`,且建立清單後驗證 `snippet.channelId`,不符立刻刪除。回填 `backfill_playlists.py` 預設乾跑、`--write --limit 70`(50 units/次);**只在當日 08:45 後、19:00 AEDT 前跑**(配額太平洋午夜重置,19:00 後跑會吃隔日上傳額度),片長未知的影片跳過不猜

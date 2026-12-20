@@ -4,10 +4,14 @@
 Token 存在 output/youtube_token.json(0600),憑證在 output/client_secret.json。
 """
 
+import base64
+import hashlib
 import json
 import os
+import secrets
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 import httpx
@@ -16,30 +20,34 @@ from _common import OUTPUT_DIR, fail
 TOKEN_PATH = OUTPUT_DIR / "youtube_token.json"
 CLIENT_SECRET_PATH = OUTPUT_DIR / "client_secret.json"
 DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
+AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/youtube.upload"  # 最小權限: 只上傳
+# Desktop app OAuth client 的 loopback redirect URI(瀏覽器會跳轉到這裡;
+# 無 listener 時顯示無法連線是正常的,使用者把網址列完整網址貼回即可)。
+LOOPBACK_REDIRECT_URI = "http://127.0.0.1:8765"
 
 
-def load_client_secret(logger) -> dict:
-    """讀取 Google Cloud OAuth client JSON(Desktop app),回傳 client_id/secret。"""
-    if not CLIENT_SECRET_PATH.exists():
+def load_client_secret(logger, path: Path | None = None) -> dict:
+    """讀取 Google Cloud OAuth client JSON,回傳 client_id/secret。"""
+    path = path or CLIENT_SECRET_PATH
+    if not path.exists():
         fail(
             logger,
-            f"找不到 {CLIENT_SECRET_PATH}",
-            "請依 DECISIONS.md 從 Google Cloud Console 建立 OAuth 用戶端 ID(桌面應用程式)"
-            "並把下載的 JSON 存成 output/client_secret.json",
+            f"找不到 {path}",
+            f"請從 Google Cloud Console 下載 OAuth 用戶端 JSON 並存成 {path}",
         )
     try:
-        data = json.loads(CLIENT_SECRET_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         installed = data.get("installed", data.get("web", {}))
         # 憑證必須 0600(曾以 0644 躺在磁碟上)— 強制收緊,避免被其他本機使用者讀走
-        os.chmod(CLIENT_SECRET_PATH, 0o600)
+        os.chmod(path, 0o600)
         return {
             "client_id": installed["client_id"],
             "client_secret": installed["client_secret"],
         }
     except (json.JSONDecodeError, KeyError) as exc:
-        fail(logger, "client_secret.json 格式不正確", str(exc))
+        fail(logger, f"{path.name} 格式不正確", str(exc))
 
 
 def device_auth(logger, client: dict, scope: str = SCOPE) -> dict:
@@ -105,6 +113,127 @@ def device_auth(logger, client: dict, scope: str = SCOPE) -> dict:
             json.dumps(body, ensure_ascii=False),
         )
     fail(logger, "裝置授權逾時(5 分鐘內未完成授權)")
+
+
+def _pkce_pair() -> tuple[str, str]:
+    """產生 PKCE code_verifier 與 S256 code_challenge。"""
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def build_loopback_auth_url(
+    client_id: str,
+    scope: str,
+    code_challenge: str,
+    state: str,
+    redirect_uri: str = LOOPBACK_REDIRECT_URI,
+) -> str:
+    """組 authorization code + PKCE 授權網址(Desktop app client)。"""
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": scope,
+        "access_type": "offline",
+        "prompt": "consent",
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+        "state": state,
+    }
+    return f"{AUTH_URL}?{urllib.parse.urlencode(params)}"
+
+
+def parse_loopback_code(user_input: str, expected_state: str) -> str:
+    """從使用者貼回的 redirect URL(或裸 code)取出 authorization code。
+
+    貼回網址時驗證 error 與 state;裸 code 無法驗 state,但授權碼仍綁定
+    PKCE code_verifier,別處無法兌換。
+    """
+    text = (user_input or "").strip()
+    if not text:
+        raise ValueError("輸入為空")
+    if "://" in text or "code=" in text:
+        parsed = urllib.parse.urlparse(text)
+        qs = urllib.parse.parse_qs(parsed.query)
+        if "error" in qs:
+            detail = (qs.get("error_description") or [""])[0]
+            raise ValueError(f"授權被拒: {qs['error'][0]} {detail}".strip())
+        code = (qs.get("code") or [""])[0]
+        if not code:
+            raise ValueError("網址中找不到 code 參數")
+        state = (qs.get("state") or [""])[0]
+        if not state:
+            raise ValueError("網址中找不到 state 參數(請複製完整網址)")
+        if state != expected_state:
+            raise ValueError("state 不符(請重新執行授權)")
+        return code
+    if any(ch.isspace() for ch in text):
+        raise ValueError("輸入含空白,請貼上完整網址或單一 code")
+    return text
+
+
+def loopback_auth(logger, client: dict, scope: str) -> dict:
+    """Desktop app 的 authorization code + PKCE 流程(手動貼回 redirect URL)。
+
+    為什麼需要:device flow 實測不接受 `youtube.force-ssl`(invalid_scope),
+    而 TVs/limited-input client 也要不了 localhost redirect
+    (`Localhost URI is not allowed for 'NATIVE_DEVICE' clients`)。改用
+    Desktop app 類型的 OAuth client 開瀏覽器授權,使用者把跳轉後的網址貼回
+    終端(瀏覽器顯示 127.0.0.1 無法連線是正常的,code 在網址列上)。
+    """
+    verifier, challenge = _pkce_pair()
+    state = secrets.token_urlsafe(16)
+    url = build_loopback_auth_url(client["client_id"], scope, challenge, state)
+    logger.info("=" * 60)
+    logger.info(f"  1. 在瀏覽器打開: {url}")
+    logger.info("  2. 登入並在帳號／頻道選擇畫面選 TechSnack Daily,同意授權")
+    logger.info(
+        f"  3. 瀏覽器會跳到 {LOOPBACK_REDIRECT_URI}/?code=...(無法載入是正常的)"
+    )
+    logger.info("  4. 把網址列上的完整網址貼回這裡(或只貼 code 值)")
+    logger.info("=" * 60)
+    raw = sys.stdin.readline()
+    if not raw:
+        fail(
+            logger,
+            "沒有讀到授權回應(非互動輸入)",
+            "請在互動式終端執行 python scripts/youtube_manage_auth.py",
+        )
+    try:
+        code = parse_loopback_code(raw, state)
+    except ValueError as exc:
+        fail(logger, f"授權輸入無法解析: {exc}")
+    resp = httpx.post(
+        TOKEN_URL,
+        data={
+            "client_id": client["client_id"],
+            "client_secret": client["client_secret"],
+            "code": code,
+            "code_verifier": verifier,
+            "grant_type": "authorization_code",
+            "redirect_uri": LOOPBACK_REDIRECT_URI,
+        },
+        timeout=30.0,
+    )
+    if resp.status_code != 200:
+        fail(
+            logger,
+            f"兌換 token 失敗 (HTTP {resp.status_code})",
+            resp.text[:800],
+        )
+    body = resp.json()
+    if "refresh_token" not in body:
+        fail(
+            logger,
+            "授權回應缺少 refresh_token(重複授權時 Google 可能省略)",
+            "請撤銷舊授權後重跑 python scripts/youtube_manage_auth.py",
+        )
+    body["client_id"] = client["client_id"]
+    body["client_secret"] = client["client_secret"]
+    body["expires_at"] = time.time() + body.get("expires_in", 3600) - 60
+    return body
 
 
 def _save_token(token: dict, path: Path = TOKEN_PATH) -> None:

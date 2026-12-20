@@ -7,9 +7,12 @@
 - scope 用 `youtube.force-ssl`:playlists.* 需要 `youtube` 或
   `youtube.force-ssl`,commentThreads.insert 只接受 force-ssl,
   一個 scope 涵蓋兩者,不必申請兩個。
-- device flow 是否接受 force-ssl **尚未實測**(readonly/upload 實測可,
-  yt-analytics.readonly 實測被拒)。首次授權若回 invalid_scope,
-  需要改走桌面 OAuth loopback 流程 — 見 youtube_manage_auth.py 說明。
+- device flow 實測 2026-12-20 **不接受** `youtube.force-ssl`
+  (`invalid_scope`),且 TVs/limited-input client 也拒絕 localhost redirect
+  (`Localhost URI is not allowed for 'NATIVE_DEVICE' clients`)。因此管理權杖
+  改走 Desktop app OAuth client(`output/client_secret_desktop.json`)的
+  authorization code + PKCE loopback 流程,見 authorize_manage_token 與
+  youtube_manage_auth.py 說明。
 
 所有寫入函式都是 best-effort:失敗回 None/False 並 WARN,絕不 raise 到
 上傳主流程。播放清單是轉換優化,不是上傳的必要條件。
@@ -27,11 +30,14 @@ import os
 import httpx
 from _common import OUTPUT_DIR, save_json
 from _playlists import PLAYLISTS
-from _youtube import ensure_token
+from _youtube import _save_token, ensure_token, load_client_secret, loopback_auth
 from channel_stats import CHANNEL_HANDLE_ENV, DEFAULT_CHANNEL_HANDLE
 
 MANAGE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 MANAGE_TOKEN_PATH = OUTPUT_DIR / "youtube_manage_token.json"
+# 管理權杖的 Desktop app OAuth client(device flow 實測不接受 force-ssl,
+# 且 TVs/limited-input client 不接受 localhost redirect — 需獨立的桌面應用程式 client)。
+DESKTOP_CLIENT_SECRET_PATH = OUTPUT_DIR / "client_secret_desktop.json"
 # key → playlist_id 的記錄檔(供人工排查用;冪等一律以 YouTube 現況標題比對為準,
 # 不信任這份可能過期的快取)。
 PLAYLISTS_CACHE = OUTPUT_DIR / "playlists.json"
@@ -72,6 +78,20 @@ def ensure_manage_token(logger, fatal: bool = True) -> str | None:
             raise
         logger.warning("[WARN] 管理權杖取得失敗(非致命),跳過播放清單/留言")
         return None
+
+
+def authorize_manage_token(logger) -> str:
+    """首次/重新取得管理權杖:Desktop app loopback flow(authorization code + PKCE)。
+
+    scope `youtube.force-ssl` 不支援 device flow(實測 invalid_scope),所以
+    不能用上傳權杖那套;改讀 `output/client_secret_desktop.json` 走瀏覽器授權,
+    成功後存到 MANAGE_TOKEN_PATH(0600)。
+    """
+    client = load_client_secret(logger, DESKTOP_CLIENT_SECRET_PATH)
+    token = loopback_auth(logger, client, MANAGE_SCOPE)
+    _save_token(token, MANAGE_TOKEN_PATH)
+    logger.info(f"[OK] 授權完成,token 已存到 {MANAGE_TOKEN_PATH}")
+    return token["access_token"]
 
 
 def _api(logger, method: str, path: str, token: str, **kwargs) -> dict | None:
