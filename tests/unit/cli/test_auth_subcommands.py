@@ -1843,12 +1843,19 @@ class TestAuthLogoutCommand:
 
         mock_browser_dir = MagicMock(return_value=browser_dir)
         monkeypatch.setattr(_sc, "get_browser_profile_dir", mock_browser_dir)
+        original_unlink = type(storage_file).unlink
+
+        def fail_on_storage(self, *args, **kwargs):
+            if self == storage_file:
+                raise OSError("file in use")
+            return original_unlink(self, *args, **kwargs)
+
         with (
             patch_session_login_dual("get_storage_path", return_value=storage_file),
             patch.object(
                 type(storage_file),
                 "unlink",
-                side_effect=OSError("file in use"),
+                fail_on_storage,
             ),
         ):
             result = runner.invoke(cli, ["auth", "logout"])

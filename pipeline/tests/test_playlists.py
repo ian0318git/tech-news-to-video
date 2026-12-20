@@ -2,6 +2,7 @@
 
 import json
 import logging
+import sys
 
 import _youtube_manage as ym
 import httpx
@@ -605,4 +606,5 @@ def test_authorize_manage_token_saves_token_to_manage_path(monkeypatch, tmp_path
     assert calls["scope"] == ym.MANAGE_SCOPE
     saved = json.loads((tmp_path / "manage.json").read_text(encoding="utf-8"))
     assert saved["refresh_token"] == "RT"
-    assert (tmp_path / "manage.json").stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # Windows ignores POSIX mode bits
+        assert (tmp_path / "manage.json").stat().st_mode & 0o777 == 0o600

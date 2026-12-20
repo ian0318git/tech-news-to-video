@@ -9,6 +9,7 @@
 import io
 import json
 import logging
+import sys
 import time
 import urllib.parse
 
@@ -342,7 +343,8 @@ def test_load_client_secret_custom_path_and_chmod(tmp_path):
         "client_id": "ci",
         "client_secret": "cs",
     }
-    assert path.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # Windows ignores POSIX mode bits
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
 # --- 唯讀權杖的隔離與最小權限 ----------------------------------------------
